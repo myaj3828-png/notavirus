@@ -228,6 +228,9 @@ fieldset.gb{border:1px solid var(--sh);box-shadow:inset 1px 1px 0 #fff,1px 1px 0
 body.flash::after{content:"";position:fixed;inset:0;z-index:998;background:radial-gradient(#fff8d0,#ffd23f88);animation:flash .9s ease-out forwards;pointer-events:none}@keyframes flash{from{opacity:1}to{opacity:0}}
 .closet{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}.citem{display:grid;justify-items:center;gap:3px;padding:6px 4px;background:var(--cell);border:1px solid var(--sh);font-size:11.5px;text-align:center}.citem.on{outline:2px solid var(--accent)}.citem button{min-height:20px!important;font-size:11px!important}
 .dext{font-size:12px;font-weight:700;margin:8px 0 4px}.dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}.dexc{display:grid;justify-items:center;padding:4px;background:var(--cell);border:1px solid var(--sh);font-size:11.5px}.dexc.unk svg{filter:brightness(0);opacity:.13}.dexc.unk span{opacity:.5}
+.acf{display:grid;gap:6px;max-width:340px}.acmem{display:flex;gap:6px;flex-wrap:wrap}.acmem button{min-height:28px!important;font-size:13px!important}
+.welerr[hidden]{display:none!important}.modal .welck{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:4px;white-space:nowrap;font-size:12px;cursor:pointer;margin:0}.modal .welck input{margin:0;width:auto!important;min-height:0!important}
+.welc{display:grid;justify-items:center;text-align:center}.welogo svg{width:64px;height:64px}
 /* d-day */
 #ddl{position:absolute;inset:0;z-index:0;pointer-events:none}
 .ddn{position:absolute;width:128px;padding:8px 10px 8px;background:var(--c);color:#2a2a33;box-shadow:3px 4px 0 rgba(30,40,70,.18);pointer-events:auto;cursor:grab;text-align:center;touch-action:none;transform:rotate(-1.5deg)}
@@ -489,7 +492,7 @@ delete S.cursor;
 if(S.avatar&&!/^data:image\//.test(S.avatar))S.avatar='';
 if(S.name==null)S.name='';
 S.events.forEach(e=>{if(!e.cat)e.cat=e.due?'마감':'일상'});
-function save(){if(S.ytLists&&S.ytLists[S.ytCur])S.ytLists[S.ytCur].items=S.yt;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('저장 공간이 부족해요. 배경 이미지를 지워 보세요')}}
+function save(){if(S.ytLists&&S.ytLists[S.ytCur])S.ytLists[S.ytCur].items=S.yt;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('저장 공간이 부족해요. 배경 이미지를 지워 보세요')}if(typeof AC!=='undefined'&&AC.pid&&!ACS.applying)acKick()}
 
 const I={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 todo:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/>',
@@ -568,7 +571,7 @@ const HELP=[
 ['music','플레이리스트','music',[['music',null,'music',`<h3>곡 넣기</h3><ul><li>[+ 추가]에 유튜브 링크를 붙여 넣으면 <b>제목이 저절로</b> 들어가요. 고쳐 써도 돼요.</li><li>링크 여러 개를 한 번에 넣을 수도 있어요. (줄바꿈이나 띄어쓰기로 구분)</li><li>곡 옆 ✎로 제목 고치기, ↑ ↓로 순서 바꾸기, ✕로 빼기.</li></ul>
 <h3>듣기</h3><ul><li>프로그램에서는 <b>창 안에서 바로 재생</b>돼요. 음량과 재생 위치도 조절돼요.</li><li><b>프리셋</b>으로 플레이리스트를 여러 개 만들 수 있어요. ✎로 이름 바꾸기.</li><li><b>유튜브 로그인</b>: 유튜브 프리미엄 계정으로 로그인하면 광고 없이 들어요.</li><li>위의 상태 메시지 칸에 한마디 적어 둘 수 있어요.</li></ul>`]]],
 ['look','고양이 · 꾸미기 · 설정','pet',[['pet','고양이 · 디데이 · 부팅 화면','pet',`<h3>고양이 키우기</h3><ul><li>독의 <b>고양이</b> 아이콘으로 고양이 창을 열어요. 바탕화면 고양이를 두 번 눌러도 열려요.</li><li><b>뽑기</b>: 작업 <b>10시간마다 뽑기권</b> 1장. 알을 뽑으면 알 보관함에 들어가요. 등급은 노멀 · 레어 · 에픽 · 유니크 · 레전더리 (확률은 뽑기 탭에서 볼 수 있어요).</li><li><b>자라기</b>: 데려온 뒤 작업 시간으로 자라요. 알 → 아기(2시간) → 꼬마(15시간) → 어른(50시간, 왕관!).</li><li><b>츄르</b>: 작업 1시간마다, 루틴 도장 하나마다 1개. 하루 5번까지 줄 수 있고 주면 호감도 하트가 차요. 호감도가 높으면 하는 말이 늘어요.</li><li><b>옷장</b>: 츄르로 리본 · 꽃 핀 · 안경 · 산타 모자 · 선글라스 · 헤드폰 · 마법사 모자를 사서 입혀요.</li><li><b>성격</b>: 어른이 될 때 정해져요. 새벽 작업이 많으면 🦉 올빼미, 루틴 도장이 많으면 📚 모범생, 친구가 많으면 ✨ 인싸, 아니면 ☁️ 느긋.</li><li><b>독립</b>: 작업 150시간을 함께하면 독립시킬 수 있어요. <b>도감</b>에 남고 다음 알을 키워요.</li><li>친구랑 둘 다 작업 중이면 <b>친구 고양이가 놀러 와요</b>.</li><li>바탕화면 고양이는 누르면 말을 하고, 끌어서 옮겨요.</li></ul><h3>디데이 쪽지</h3><ul><li>꾸미기 서랍이나 설정 → 꾸미기에서 [+ 디데이 쪽지]를 눌러 이름·날짜·색을 정해요.</li><li>바탕화면에 포스트잇처럼 붙고 D-3, D-DAY처럼 보여요. 끌어서 옮기고, 두 번 누르면 고치고, ✕로 떼요.</li></ul><h3>부팅 화면</h3><ul><li>켤 때 잠깐 나오는 화면이에요. 누르면 건너뛰고, 설정 → 꾸미기에서 끌 수 있어요.</li></ul>`],['deco','꾸미기 · 스티커','set',`<h3>스티커</h3><ul><li>메뉴바 <b>꾸미기</b>를 누르면 아래에 스티커 서랍이 열려요.</li><li>[+ 그림 올리기]로 커미션 그림이나 좋아하는 그림을 넣어요. 배경이 투명한 PNG면 진짜 스티커처럼 보여요.</li><li>그림을 누르면 바탕화면에 붙어요. <b>끌어서 옮기기 · 모서리로 크기 · ⟳로 돌리기</b>.</li><li><b>마스킹테이프</b>도 색을 골라 붙일 수 있어요.</li><li>다 붙였으면 [다 붙였어요].</li></ul>
-<h3>설정 → 꾸미기 탭</h3><ul><li><b>색 팔레트</b>: 블루 실버, 딸기초코 같은 묶음을 고르거나 색을 하나씩 바꿔요.</li><li><b>바탕 무늬 · 배경 이미지 · 흐림</b></li><li><b>폰트</b>: 갖고 있는 폰트 파일(ttf, otf, woff)을 넣으면 프로그램 전체 글씨가 바뀌어요.</li></ul>`],['set','설정 · 백업','set',`<ul><li><b>내 정보</b>: 프로필 사진과 이름. 메뉴바, 플레이리스트, 친구 목록에 보여요.</li><li><b>알림·소리</b>: 일정 10분 전, 마감 전날 윈도우 알림 / 레벨 업 효과음 크기</li><li><b>프로그램</b>: 닫으면 트레이로 숨기기, 윈도우 켤 때 자동 실행, 업데이트</li><li><b>데이터</b>: [백업 파일로 저장]으로 기록을 파일 하나로 저장해 두고, 새 컴퓨터에서 [백업 파일 불러오기]로 옮겨요. 스티커 그림·폰트는 백업에 안 들어가요.</li><li><b>전부 비우기</b>는 되돌릴 수 없으니 조심!</li></ul>`]]],
+<h3>설정 → 꾸미기 탭</h3><ul><li><b>색 팔레트</b>: 블루 실버, 딸기초코 같은 묶음을 고르거나 색을 하나씩 바꿔요.</li><li><b>바탕 무늬 · 배경 이미지 · 흐림</b></li><li><b>폰트</b>: 갖고 있는 폰트 파일(ttf, otf, woff)을 넣으면 프로그램 전체 글씨가 바뀌어요.</li></ul>`],['set','설정 · 백업','set',`<ul><li><b>내 정보</b>: 프로필 사진과 이름. 메뉴바, 플레이리스트, 친구 목록에 보여요.</li><li><b>알림·소리</b>: 일정 10분 전, 마감 전날 윈도우 알림 / 레벨 업 효과음 크기</li><li><b>프로그램</b>: 닫으면 트레이로 숨기기, 윈도우 켤 때 자동 실행, 업데이트</li><li><b>계정</b>: 이메일로 가입하면 기록이 서버에 저장돼서 컴퓨터를 바꿔도 그대로예요. 한 계정을 여러 사람이 같이 쓸 수 있어요. 다른 컴퓨터에서 같은 이메일로 로그인하고 '새 사람으로'를 고르면 돼요. 꾸미기 · 일정 · 할 일 · 메모 · 작업 관리 · 플레이리스트 · 디데이 · 고양이는 같이, 가계부 · 루틴 · 작업 시간은 사람마다 따로예요. 작업 타이머 창에 사람별 시간과 합산이 나와요. 고양이는 같이 작업한 시간으로 자라요.</li><li><b>데이터</b>: [백업 파일로 저장]으로 기록을 파일 하나로 저장해 두고, 새 컴퓨터에서 [백업 파일 불러오기]로 옮겨요. 스티커 그림·폰트는 백업에 안 들어가요.</li><li><b>전부 비우기</b>는 되돌릴 수 없으니 조심!</li></ul>`]]],
 ['prog','프로그램 기능','set',[['prog',null,'set',`<h3>트레이 · 자동 실행</h3><ul><li>'닫으면 트레이로 숨기기'를 켜 두면 ✕를 눌러도 꺼지지 않고 시계 옆 트레이에 숨어요. 트레이 아이콘을 누르면 다시 열려요.</li><li>'윈도우 켤 때 자동 실행'을 켜면 컴퓨터를 켤 때 트레이에 조용히 켜져요.</li></ul>
 <h3>미니 모드</h3><ul><li>메뉴바 [미니 모드]를 누르면 작은 위젯이 항상 맨 위에 떠요. 내 고양이, 레벨, 도트 시계(작업 중이면 ● REC), 하루 목표 막대, 지금 곡이 보이고 노래를 넘길 수 있어요.</li><li>타이머는 큰 창의 작업 타이머나 자동 추적으로 켜고 꺼요.</li></ul>
 <h3>자동 업데이트</h3><ul><li>켤 때마다 새 버전을 확인해서 저절로 받아요. <b>다음에 다시 켜면</b> 새 버전으로 바뀌어요.</li><li>지금 버전은 설정 → 프로그램 탭에서 볼 수 있어요.</li></ul>`]]]];
@@ -582,11 +585,11 @@ const ITEMS={ribbon:['리본','head',5],flower:['꽃 핀','head',5],glasses:['�
 const STGK=['egg','baby','kid','adult'];
 function petInit(){const p=S.pet;if(p&&p.v2)return;const keep=p&&typeof p==='object'?{on:p.on!==false,x:p.x||8}:{on:true,x:8};
  S.pet={...keep,v2:1,tickets:1,tkAt:S.work.total,churu:0,chAt:S.work.total,eggs:[],cur:null,closet:[],book:[],seen:{},pat:0}}
-function petAccrue(){const p=S.pet,t=S.work.total;let ch=false;
+function petAccrue(){const p=S.pet,t=petTot(false);let ch=false;
  while(t-p.tkAt>=36000){p.tkAt+=36000;p.tickets++;ch=true;toast('🎟 작업 10시간! 뽑기권 1장을 받았어요')}
  while(t-p.chAt>=3600){p.chAt+=3600;p.churu++;ch=true}
  if(ch){save();if(S.win.pet?.open)render()}}
-const petGrown=()=>{const c=S.pet.cur;return c?Math.max(0,S.work.total+wtLive()-c.base)/3600:0};
+const petGrown=()=>{const c=S.pet.cur;return c?Math.max(0,petTot()-c.base)/3600:0};
 function petStage(){if(!S.pet.cur)return -1;const H=petGrown();let i=0;PSTG.forEach((s,j)=>{if(H>=s[0])i=j});return i}
 function petLastWork(){const ks=Object.keys(S.work.log).filter(k=>Object.values(S.work.log[k]).some(v=>v>=60)).sort();return ks.length?ks[ks.length-1]:''}
 function petMood(){if(S.work.run)return'work';const h=new Date().getHours();if(h<5)return'sleep';const lw=petLastWork();if(!lw)return'normal';const gap=Math.round((T-parse(lw))/864e5);return gap<=1?'happy':gap<=3?'bored':'sad'}
@@ -640,7 +643,7 @@ function petTick(){const el=document.getElementById('pet');if(!el||el.classList.
  if(Math.random()<.04)petSay(petLine());visTick()}
 function petNightTick(){const c=S.pet.cur;if(!c||!S.work.run)return;const h=new Date().getHours();if(h>=1&&h<5)c.night=(c.night||0)+1}
 function gachaRoll(){const tot=GACHA.reduce((a,x)=>a+x[1],0);let r=Math.random()*tot;for(const[k,w]of GACHA){if((r-=w)<0)return k}return'A'}
-function petHatch(i){const p=S.pet,k=p.eggs.splice(i,1)[0];if(!k)return;p.cur={id:uid(),kind:k,name:'',base:S.work.total+wtLive(),born:TK,aff:0,fed:{},wear:{head:'',face:''},pers:'',night:0};save();
+function petHatch(i){const p=S.pet,k=p.eggs.splice(i,1)[0];if(!k)return;p.cur={id:uid(),kind:k,name:'',base:petTot(),born:TK,aff:0,fed:{},wear:{head:'',face:''},pers:'',night:0};save();
  modal(`<h2 style="font-size:17px">이름을 지어 주세요</h2><div style="display:grid;justify-items:center">${catSvg(k,0,'normal',null,3)}</div><input id="pn" maxlength="8" placeholder="예: 아님이"><div class="acts2"><button class="pill" id="ok">이 이름으로</button></div>`,(m,c)=>{const ok=()=>{p.cur.name=m.querySelector('#pn').value.trim().slice(0,8)||'아님이';save();c();petRender();render();petSay('…(꿈틀)')};m.querySelector('#ok').onclick=ok;m.addEventListener('keydown',e=>{if(e.key==='Enter')ok()})})}
 function petGrad(){const p=S.pet,c=p.cur;confirmBox(`${c.name}를 독립시킬까요? 도감에 기록이 남고, 새 알을 키울 수 있어요.`,()=>{p.book.push({kind:c.kind,name:c.name,pers:c.pers,from:c.born,to:TK,aff:c.aff||0,wear:c.wear});p.cur=null;save();petRender();render();celebrate('독립 축하해요!',`${c.name}가 씩씩하게 떠났어요. 도감에 남았어요`);achCheck()})}
 let gachaBusy=false,gachaLast=null;
@@ -746,6 +749,117 @@ function bootShow(){if(S.boot===false||location.hash==='#mini')return;const b=do
  const msgs=['바이러스 아님을 확인하는 중…','정말로 바이러스 아님…','고양이 깨우는 중…','일정 꺼내는 중…','스티커 붙이는 중…','준비 완료!'];let i=0;
  const step=setInterval(()=>{i++;if(i<msgs.length)b.querySelector('.bootmsg').textContent=msgs[i]},380);
  const done=()=>{clearInterval(step);b.classList.add('out');setTimeout(()=>b.remove(),350)};b.onclick=()=>{if(!S.flags)S.flags={};S.flags.bootN=(S.flags.bootN||0)+1;save();done()};setTimeout(done,2500)}
+
+/* ===== account: save to server + share one account ===== */
+const AK='notavirus-acc-v1',ABK='notavirus-acc-base-v1';
+let AC={};try{AC=JSON.parse(localStorage.getItem(AK))||{}}catch(_){}
+let AB={};try{AB=JSON.parse(localStorage.getItem(ABK))||{}}catch(_){}
+const acSave=()=>{try{localStorage.setItem(AK,JSON.stringify(AC))}catch(_){}},abSave=()=>{try{localStorage.setItem(ABK,JSON.stringify(AB))}catch(_){}};
+let ACS={busy:false,err:'',at:0,timer:0,applying:false};
+const SH_KEYS=['events','todos','tasks','memos','cats','theme','pat','blur','stickers','dayStk','dday','ytLists','ytCur','pet','fontRef','bgRef','members'];
+const PE_KEYS=['money','routines','rchk','stamps','work','name','avatar','ach','achInit','flags','helpSeen'];
+const clone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x)),jeq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function docShared(){const o={};SH_KEYS.forEach(k=>{if(S[k]!==undefined)o[k]=clone(S[k])});if(o.pet){delete o.pet.x;delete o.pet.on}if(o.work)delete o.work;return o}
+function docPersonal(){const o={};PE_KEYS.forEach(k=>{if(S[k]!==undefined)o[k]=clone(S[k])});if(o.work&&o.work.run)o.work=clone({...o.work,run:null});return o}
+const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x),idArr=a=>Array.isArray(a)&&a.length>0&&a.every(x=>isObj(x)&&x.id!=null);
+/* three-way merge: prefers l on true conflicts */
+function amerge(b,l,r){if(jeq(l,r))return clone(l);if(jeq(l,b))return clone(r);if(jeq(r,b))return clone(l);
+ if((idArr(l)||Array.isArray(l)&&!l.length)&&(idArr(r)||Array.isArray(r)&&!r.length)&&(idArr(l)||idArr(r))){const bm={},lm={},rm={};(Array.isArray(b)?b:[]).forEach(x=>{if(isObj(x))bm[x.id]=x});l.forEach(x=>lm[x.id]=x);r.forEach(x=>rm[x.id]=x);
+  const order=[...r.map(x=>x.id),...l.map(x=>x.id).filter(id=>!(id in rm))],out=[];
+  for(const id of order){const L=lm[id],R=rm[id],B=bm[id];if(L&&R)out.push(amerge(B,L,R));else if(L){if(!(B&&jeq(B,L)))out.push(clone(L))}else if(R){if(!(B&&jeq(B,R)))out.push(clone(R))}}return out}
+ if(Array.isArray(l)&&Array.isArray(r)){const B=Array.isArray(b)?b:[],ks=x=>JSON.stringify(x),bs=new Set(B.map(ks)),rs=new Set(r.map(ks)),ls=new Set(l.map(ks));
+  return[...l.filter(x=>!(bs.has(ks(x))&&!rs.has(ks(x)))),...r.filter(x=>!ls.has(ks(x))&&!bs.has(ks(x)))].map(clone)}
+ if(isObj(l)&&isObj(r)){const B=isObj(b)?b:{},o={};for(const k of new Set([...Object.keys(l),...Object.keys(r)])){const v=amerge(B[k],l[k],r[k]);if(v!==undefined)o[k]=v}return o}
+ return clone(l)}
+function acApply(sh,pe){ACS.applying=true;const px=S.pet&&S.pet.x,pon=S.pet&&S.pet.on;
+ if(sh){SH_KEYS.forEach(k=>{if(k in sh)S[k]=clone(sh[k])});if(S.pet){S.pet.x=px??8;S.pet.on=pon??true}if(S.ytLists&&S.ytLists[S.ytCur])S.yt=S.ytLists[S.ytCur].items}
+ if(pe){const run=S.work&&S.work.run;PE_KEYS.forEach(k=>{if(k in pe)S[k]=clone(pe[k])});if(S.work)S.work.run=run||null}
+ save();ACS.applying=false;try{theme();render();renderStk();ddRender();petRender()}catch(e){console.error(e)}}
+async function acAuthFetch(path,opt={},auth=true){if(auth)await acAuth();const h={apikey:SBK,...(opt.headers||{})};if(!(opt.body instanceof Blob))h['Content-Type']=h['Content-Type']||'application/json';if(auth)h.Authorization='Bearer '+AC.at;
+ const r=await fetch(SB+path,{...opt,headers:h});if(opt.raw){if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e}return r}
+ const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(_){}if(!r.ok){const e=new Error((j&&(j.msg||j.message||j.error_description||j.error))||('HTTP '+r.status));e.status=r.status;e.body=j;throw e}return j}
+function acSession(j){AC.at=j.access_token;AC.rt=j.refresh_token;AC.exp=Date.now()+(j.expires_in||3600)*1000;if(j.user){AC.uid=j.user.id;AC.email=j.user.email||AC.email}acSave()}
+async function acAuth(){if(!AC.rt)throw new Error('로그인이 필요해요');if(!AC.at||Date.now()>AC.exp-120000){try{acSession(await acAuthFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:AC.rt})},false))}catch(e){if(e.status===400||e.status===401){AC.at='';AC.rt='';acSave();ACS.err='로그인이 풀렸어요. 다시 로그인해 주세요'}throw e}}}
+const acErr=e=>{const m=String(e&&e.message||e);return/Invalid login|invalid_credentials/i.test(m)?'이메일이나 비밀번호가 맞지 않아요':/already registered|already exists/i.test(m)?'이미 가입된 이메일이에요. 로그인해 주세요':/Password should|weak/i.test(m)?'비밀번호는 6자 이상으로 해 주세요':/Email not confirmed/i.test(m)?'이메일 확인이 안 됐어요 (서버 설정에서 Confirm email을 꺼 주세요)':/vault|relation|schema cache/i.test(m)?'서버에 계정 설정이 아직 없어요 (SQL을 붙여 넣어 주세요)':/Failed to fetch|NetworkError/i.test(m)?'인터넷 연결을 확인해 주세요':m};
+async function acLogin(email,pw,signup){email=String(email||'').trim();if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('이메일을 확인해 주세요');if(String(pw||'').length<6)throw new Error('비밀번호는 6자 이상이에요');
+ const j=await acAuthFetch(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:pw})},false);
+ if(!j||!j.access_token)throw new Error(signup?'가입은 됐는데 이메일 확인이 켜져 있어요. 메일함의 확인 링크를 누르거나, 서버에서 Confirm email을 꺼 주세요':'로그인하지 못했어요');
+ AC={email,pid:''};acSession(j);AB={};abSave();await acAfterLogin()}
+async function acAfterLogin(){const rows=await acAuthFetch('/rest/v1/vault?select=part,rev,data');const sh=(rows||[]).find(r=>r.part==='shared');
+ if(!sh){const pid=uid().replace(/[^A-Za-z0-9_-]/g,'').slice(0,20)||'p1';S.members=[{id:pid,name:(S.name||'1번').slice(0,12),join:0}];AC.pid=pid;acSave();
+  await acPush('shared',docShared(),null);await acPush('p:'+pid,docPersonal(),null);await acUploadAll();toast('계정을 만들고 기록을 올렸어요');acKick(0);render();return}
+ acChoose(sh,rows)}
+function acChoose(sh,rows){const mem=(sh.data&&sh.data.members)||[];
+ modal(`<h2 style="font-size:18px">누구로 들어갈까요?</h2><p class="mut" style="margin:0">이 계정을 쓰는 사람이에요. 가계부 · 루틴 · 작업 기록은 사람마다 따로 저장돼요.</p>
+ <div class="acmem">${mem.map(m=>`<button class="soft" data-acp="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>
+ <div style="display:flex;gap:6px"><input id="acnn" maxlength="12" placeholder="새로 들어가는 사람 이름"><button class="pill" id="acnew" style="flex:none">새 사람으로</button></div>
+ ${S.sample?'':'<label class="ck" style="font-size:12.5px"><input type="checkbox" id="acmg" checked>이 컴퓨터에 있던 일정 · 할 일 · 메모 · 작업 관리도 계정에 합치기</label>'}
+ <p class="mut" style="margin:0;font-size:11.5px">'새 사람으로'를 고르면 이 컴퓨터의 가계부 · 루틴 · 작업 기록을 그대로 가져가요. 이미 있는 이름을 고르면 그 사람 기록으로 바뀌어요. 꾸미기와 고양이는 계정 것으로 바뀌어요.</p>`,(m,c)=>{
+  const go=async(pid,newName)=>{const mg=m.querySelector('#acmg')?.checked;c();try{
+   let shared=clone(sh.data);if(mg){const loc=docShared(),sub={};['events','todos','tasks','memos','dday'].forEach(k=>{if(loc[k])sub[k]=loc[k]});const part={};['events','todos','tasks','memos','dday'].forEach(k=>part[k]=shared[k]||[]);Object.assign(shared,amerge({},part,{...part,...sub}))}
+   let pe;if(newName){pid=uid().replace(/[^A-Za-z0-9_-]/g,'').slice(0,20);shared.members=[...(shared.members||[]),{id:pid,name:newName,join:S.work.total}];pe=docPersonal();pe.name=newName}
+   else{const pr=rows.find(r=>r.part==='p:'+pid);pe=pr?pr.data:docPersonal()}
+   AC.pid=pid;acSave();AB={shared:{rev:sh.rev,data:clone(sh.data)}};const pr=rows.find(r=>r.part==='p:'+pid);if(pr)AB.personal={rev:pr.rev,data:clone(pr.data)};abSave();
+   acApply(shared,pe);await acSync(true);await acAssets();toast('계정에 연결됐어요');render()}catch(e){toast(acErr(e))}};
+  m.querySelectorAll('[data-acp]').forEach(b=>b.onclick=e=>{e.stopPropagation();go(b.dataset.acp)});
+  m.querySelector('#acnew').onclick=()=>{const n=m.querySelector('#acnn').value.trim();if(!n){toast('이름을 적어 주세요');return}go(null,n.slice(0,12))}})}
+async function acPush(part,data,rev){if(rev==null){const r=await acAuthFetch('/rest/v1/vault',{method:'POST',headers:{Prefer:'return=representation,resolution=merge-duplicates'},body:JSON.stringify({user_id:AC.uid,part,data,rev:1,updated_at:new Date().toISOString()})});const row=r&&r[0];if(part==='shared')AB.shared={rev:row?row.rev:1,data:clone(data)};else AB.personal={rev:row?row.rev:1,data:clone(data)};abSave();return true}
+ const r=await acAuthFetch(`/rest/v1/vault?user_id=eq.${AC.uid}&part=eq.${encodeURIComponent(part)}&rev=eq.${rev}`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data,rev:rev+1,updated_at:new Date().toISOString()})});
+ if(!Array.isArray(r)||!r.length)return false;const nb={rev:r[0].rev,data:clone(data)};if(part==='shared')AB.shared=nb;else AB.personal=nb;abSave();return true}
+async function acSyncPart(part,key,local,remoteRev){const base=AB[key];
+ if(!base||remoteRev==null||remoteRev!==base.rev){if(remoteRev==null){await acPush(part,local,null);return false}
+  const row=(await acAuthFetch(`/rest/v1/vault?select=rev,data&part=eq.${encodeURIComponent(part)}`))[0];if(!row)return false;
+  const merged=amerge(base?base.data:{},local,row.data);const changed=!jeq(merged,local);
+  if(jeq(merged,row.data)){AB[key]={rev:row.rev,data:clone(row.data)};abSave()}else if(!await acPush(part,merged,row.rev))return'retry';
+  return changed?merged:false}
+ if(!jeq(local,base.data)){if(!await acPush(part,local,base.rev))return'retry'}return false}
+async function acSync(force){if(!AC.pid||!AC.rt||ACS.busy)return;const ae=document.activeElement;if(!force&&ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='checkbox'&&ae.closest('.win')){acKick(3000);return}ACS.busy=true;
+ try{for(let tries=0;tries<3;tries++){const list=await acAuthFetch('/rest/v1/vault?select=part,rev');const rv=p=>{const x=(list||[]).find(r=>r.part===p);return x?x.rev:null};
+   const a=await acSyncPart('shared','shared',docShared(),rv('shared'));const b=await acSyncPart('p:'+AC.pid,'personal',docPersonal(),rv('p:'+AC.pid));
+   if(a==='retry'||b==='retry')continue;if(a||b)acApply(a||null,b||null);
+   AC.others=AC.others||{};const want=(list||[]).filter(r=>r.part.startsWith('p:')&&r.part!=='p:'+AC.pid);
+   for(const r of want){const id=r.part.slice(2),o=AC.others[id];if(!o||o.rev!==r.rev){const row=(await acAuthFetch(`/rest/v1/vault?select=rev,data&part=eq.${encodeURIComponent(r.part)}`))[0];if(row){const w=row.data.work||{};AC.others[id]={rev:row.rev,name:row.data.name||'',total:w.total||0,log:w.log||{},goal:w.goal||0}}}}
+   for(const id of Object.keys(AC.others))if(!want.some(r=>r.part==='p:'+id))delete AC.others[id];
+   AC.lastAt=Date.now();acSave();ACS.err='';break}
+  await acAssets()}
+ catch(e){ACS.err=acErr(e)}ACS.busy=false;if(S.win.set?.open&&setTab==='me')render();if(S.win.timer?.open)render()}
+function acKick(ms){if(!AC.pid)return;if(ms===0){clearTimeout(ACS.timer);ACS.timer=0;acSync();return}if(ACS.timer)return;ACS.timer=setTimeout(()=>{ACS.timer=0;acSync()},ms==null?4000:ms)}
+/* files: stickers, font, background */
+async function acUp(path,blob){await acAuthFetch(`/storage/v1/object/vault/${AC.uid}/${path}`,{method:'POST',headers:{'x-upsert':'true','Content-Type':blob.type||'application/octet-stream'},body:blob})}
+async function acDown(path){const r=await acAuthFetch(`/storage/v1/object/authenticated/vault/${AC.uid}/${path}`,{raw:true});return r.blob()}
+const stkRefs=()=>[...S.stickers.filter(k=>k.img).map(k=>k.img),...Object.values(S.dayStk||{}).filter(v=>String(v).startsWith('l:')).map(v=>v.slice(2))];
+async function acUploadAll(){AC.up=AC.up||{};for(const id of new Set(stkRefs())){const L=lib.find(x=>x.id===id);if(L&&!AC.up[id]){try{await acUp('st/'+id,L.blob);AC.up[id]=1}catch(_){}}}
+ const f=await dbDo('f','readonly',s=>s.get('font'));if(f&&f.buf&&!S.fontRef){try{await acUp('font',new Blob([f.buf]));S.fontRef={name:f.name,v:Date.now()};AC.fontV=S.fontRef.v}catch(_){}}
+ if(S.bg&&!S.bgRef){try{await acUp('bg',await (await fetch(S.bg)).blob());S.bgRef={v:Date.now()};AC.bgV=S.bgRef.v}catch(_){}}
+ acSave();save()}
+async function acAssets(){if(!AC.pid)return;AC.up=AC.up||{};let ch=false;
+ for(const id of new Set(stkRefs())){if(lib.find(x=>x.id===id)){if(!AC.up[id]){try{await acUp('st/'+id,lib.find(x=>x.id===id).blob);AC.up[id]=1}catch(_){}}continue}
+  try{const blob=await acDown('st/'+id);const x={id,blob};await dbDo('st','readwrite',s=>s.put(x));lib.push({...x,url:URL.createObjectURL(blob)});AC.up[id]=1;ch=true}catch(_){}}
+ if(S.fontRef&&S.fontRef.v!==AC.fontV){try{const buf=await (await acDown('font')).arrayBuffer();if(await useFont(buf,S.fontRef.name)){await dbDo('f','readwrite',s=>s.put({buf,name:S.fontRef.name},'font'));AC.fontV=S.fontRef.v;ch=true}}catch(_){}}
+ if(!S.fontRef&&AC.fontV){[...document.fonts].forEach(f=>{if(f.family.replace(/"/g,'')==='UserFont')document.fonts.delete(f)});fontName='';dbDo('f','readwrite',s=>s.delete('font'));AC.fontV=null;ch=true}
+ if(S.bgRef&&S.bgRef.v!==AC.bgV){try{const blob=await acDown('bg');S.bg=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(blob)});AC.bgV=S.bgRef.v;ACS.applying=true;save();ACS.applying=false;bg();ch=true}catch(_){}}
+ if(!S.bgRef&&AC.bgV){S.bg='';AC.bgV=null;ACS.applying=true;save();ACS.applying=false;bg();ch=true}
+ acSave();if(ch){renderStk();render()}}
+function acWelcome(){if(AC.rt||location.hash==='#mini'||localStorage.getItem('notavirus-nologin'))return false;
+ modal(`<div class="welc"><div class="welogo">${$('#logoB')?$('#logoB').innerHTML:''}</div><h2 style="font-size:19px;margin:4px 0 0">정말바이러스아닙니다</h2><p style="margin:0;font-size:12.5px;color:var(--accent)">믿어주세요, 정말 바이러스 아닙니다...</p><p class="mut" style="margin:2px 0 6px">로그인하면 기록이 서버에 저장돼서 컴퓨터를 바꿔도 그대로예요</p></div>
+  <div class="acf" style="max-width:none"><input id="wem" type="email" placeholder="이메일" autocomplete="username"><input id="wpw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password"></div>
+  <div class="welerr frerr" hidden></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button class="pill" id="wli" style="min-height:30px">로그인</button><button class="soft" id="wsu" style="min-height:30px">회원가입</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px"><button class="x" id="wfg" style="font-size:12px;text-decoration:underline">비밀번호를 잊었어요</button><label class="welck"><input type="checkbox" id="wno">다음부터 안 보기</label></div>
+  <button class="soft" id="wskip" data-x>계정 없이 쓰기</button>`,(m,c)=>{const er=m.querySelector('.welerr');
+  const go=su=>{er.hidden=true;const b1=m.querySelector('#wli'),b2=m.querySelector('#wsu');b1.disabled=b2.disabled=true;acLogin(m.querySelector('#wem').value,m.querySelector('#wpw').value,su).then(()=>{c();render()}).catch(e=>{er.textContent=acErr(e);er.hidden=false;b1.disabled=b2.disabled=false})};
+  m.querySelector('#wli').onclick=()=>go(false);m.querySelector('#wsu').onclick=()=>go(true);
+  m.querySelector('#wpw').addEventListener('keydown',e=>{if(e.key==='Enter')go(false)});
+  m.querySelector('#wfg').onclick=()=>{c();setTab='me';openWin('set');setTimeout(()=>{const b=document.querySelector('[data-acforgot]');if(b)b.click()},200)};
+  m.querySelector('#wskip').addEventListener('click',()=>{if(m.querySelector('#wno').checked)try{localStorage.setItem('notavirus-nologin','1')}catch(_){}})});return true}
+function acLogout(){confirmBox('로그아웃할까요? 이 컴퓨터의 기록은 그대로 남고, 서버와 맞추기만 멈춰요.',()=>{AC={};AB={};acSave();abSave();render();toast('로그아웃했어요')})}
+/* combined work time */
+const acMe=()=>(S.members||[]).find(m=>m.id===AC.pid);
+function petTot(live=true){const own=S.work.total+(live?wtLive():0);if(!AC.pid||!S.members)return own;const me=acMe();let t=own-(me&&me.join||0);for(const m of S.members){if(m.id===AC.pid)continue;const o=AC.others&&AC.others[m.id];if(o)t+=Math.max(0,o.total-(m.join||0))}return t}
+function workTogetherHtml(){if(!AC.pid||!S.members||S.members.length<2)return'';const rows=S.members.map(m=>{const me=m.id===AC.pid,o=me?null:(AC.others||{})[m.id];const total=me?S.work.total+wtLive():(o?o.total:0),today=me?todaySec()+wtLive():(o?Object.values(o.log[TK]||{}).reduce((a,b)=>a+b,0):0);const{lv,reb}=lvOf(total);return{name:m.name+(me?' (나)':''),total,today,lv,reb}});
+ const st=rows.reduce((a,r)=>a+r.total,0),sd=rows.reduce((a,r)=>a+r.today,0);
+ return`<div class="card" style="margin-top:8px"><h3>같이 작업한 시간</h3>${rows.map(r=>`<div class="row" style="padding:4px 0">${lvBadge(r.lv,r.reb)}<span class="grow">${esc(r.name)}</span><span class="mut">오늘 ${hms(r.today)}</span><span class="num" style="width:96px;text-align:right">${Math.floor(r.total/3600)}시간</span></div>`).join('')}
+ <div class="row" style="padding:6px 0 0;font-weight:700;border-top:1px solid var(--sh)"><span class="grow">합산</span><span>오늘 ${hms(sd)}</span><span class="num" style="width:96px;text-align:right">${Math.floor(st/3600)}시간</span></div></div>`}
 
 /* friends (Supabase) */
 const SB='https://fmcxtsxcedtmpjkjkvdb.supabase.co',SBK='sb_publishable_ODJ3-IJ5oPSD9EfAe9gNzg_vP-X-lM6',FK='notavirus-friend-v1';
@@ -887,6 +1001,7 @@ timer(){const w=S.work,r=w.run,live=wtLive(),tot=w.total+live,{H,reb,lv}=lvOf(to
  <div style="display:flex;gap:4px;align-items:center"><select id="wtp" aria-label="작업 프로그램" style="flex:1">${w.progs.map(p=>`<option value="${esc(p.id)}" ${p.id===(r?r.prog:w.sel)?'selected':''}>${esc(p.name)}</option>`).join('')}</select><button class="pill" data-wt style="flex:none">${r?'■ 멈춤':'▶ 시작'}</button></div></div>
  ${DESK?`<div class="card" style="margin-top:8px"><label style="display:flex;align-items:center;gap:6px;font-weight:700"><input type="checkbox" id="wauto" ${w.auto?'checked':''}>자동 추적</label><div class="mut">켜 두면 아래 목록에 있는 프로그램이 화면 맨 앞에 있는 동안 저절로 시간을 재요. 5분 동안 마우스와 키보드를 안 쓰면 멈춰요.</div><div style="display:flex;gap:6px;align-items:center;margin-top:6px;min-width:0"><span class="mut" style="flex:none">지금 앞에 있는 프로그램</span><b id="wt-act" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${esc(actNow.proc?actNow.proc+(actNow.title?' — '+actNow.title:''):'-')}</b><button class="soft" data-wpadd style="flex:none">목록에 추가</button></div></div>`:''}
  <div class="card" style="margin-top:8px"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="lv">Lv.${lv}</span>${reb?`<span class="reb">★ 환생 ${reb}회</span>`:''}<span class="mut" style="margin-left:auto">다음 레벨까지 ${Math.ceil((1-frac)*60)}분</span></div><div class="prog"><i style="width:${(frac*100).toFixed(1)}%"></i></div><div class="mut">총 ${H}시간 ${Math.floor(tot/60)%60}분 작업 · 1시간마다 레벨 업 · Lv.999 달성하면 환생해서 Lv.1부터</div></div>
+ ${workTogetherHtml()}
  <div class="card" style="margin-top:8px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">하루 목표</h3><select id="wgoal" aria-label="하루 목표" style="width:auto">${[0,.5,1,1.5,2,3,4,5,6,7,8,10,12].map(h=>`<option value="${h}" ${w.goal===h?'selected':''}>${h?h+'시간':'안 정함'}</option>`).join('')}</select>${w.goal>0?`<span class="mut" style="margin-left:auto">${hms(tSum)} / ${w.goal}:00:00${w.goalDone[TK]?' · 달성!':''}</span>`:''}</div>${w.goal>0?`<div class="prog"><i style="width:${Math.min(100,tSum/(w.goal*36)).toFixed(1)}%"></i></div>`:'<div class="mut">목표 시간을 정하면 오늘 얼마나 채웠는지 보여 주고, 다 채우면 축하해 줘요.</div>'}</div>
  <div class="grid2" style="margin-top:8px"><div class="card"><h3>오늘 프로그램별</h3>${todayRows.map(([p,v])=>`<div style="margin-bottom:6px"><div style="display:flex"><span class="grow">${esc(p.name)}</span><span class="num">${hms(v)}</span></div><div class="hb"><i style="width:${v/mx*100}%"></i></div></div>`).join('')||'<div class="empty">오늘은 아직 기록이 없어요</div>'}</div>
  <div class="card"><h3>최근 7일</h3><div class="bars">${days.map(([d,v])=>`<div title="${hms(v)}"><span class="mut" style="font-size:11px">${v>=3600?(v/3600).toFixed(1)+'h':v>=60?Math.round(v/60)+'m':''}</span><i style="height:${Math.max(2,v/dm*70)}px"></i>${DOW[d.getDay()]}</div>`).join('')}</div></div></div>
@@ -964,7 +1079,7 @@ pet(){const p=S.pet,c=p.cur,st=petStage(),TB=[['me','내 고양이'],['gacha','�
    ${H>=GRAD_H?`<button class="soft" data-grad style="margin-top:10px">🎓 독립시키기</button>`:''}</div></div>`}
   else body=`<div class="empty" style="padding:18px 8px">${p.eggs.length?'키울 알을 골라 주세요 👇':'아직 알이 없어요. <b>뽑기</b> 탭에서 알을 뽑아 보세요!'}</div>`;
   body+=`<fieldset class="gb" style="margin-top:12px"><legend>알 보관함 (${p.eggs.length})</legend>${p.eggs.length?`<div class="eggrow">${p.eggs.map((k,i)=>`<div class="eggi">${catSvg(k,0,'normal',null,1.6)}<span>${PD.kind[k][0]}</span>${tierB(k)}${c?'':`<button class="soft" data-hatch="${i}">키우기</button>`}</div>`).join('')}</div>${c?'<div class="mut" style="font-size:11.5px;margin-top:4px">지금 아이가 독립하면 다음 알을 키울 수 있어요</div>':''}`:'<div class="mut">비어 있어요</div>'}</fieldset>`}
- if(petTab==='gacha'){const prog=(S.work.total+wtLive()-p.tkAt)/36000;
+ if(petTab==='gacha'){const prog=Math.max(0,Math.min(1,(petTot()-p.tkAt)/36000));
   body=`<div class="gacha"><div class="gbox ${gachaBusy?'roll':''}"><svg viewBox="0 0 64 80" width="160" height="200" shape-rendering="crispEdges"><rect x="10" y="4" width="44" height="40" fill="#e9f3ff" stroke="#26304a" stroke-width="2"/><rect x="12" y="6" width="14" height="4" fill="#fff"/>
    <circle cx="20" cy="34" r="6" fill="#ff8fb0" stroke="#26304a"/><circle cx="33" cy="36" r="6" fill="#7f9ee0" stroke="#26304a"/><circle cx="45" cy="33" r="6" fill="#ffd23f" stroke="#26304a"/><circle cx="26" cy="24" r="6" fill="#9fe3cf" stroke="#26304a"/><circle cx="40" cy="23" r="6" fill="#cdbaf2" stroke="#26304a"/>
    <rect x="6" y="44" width="52" height="32" fill="var(--accent)" stroke="#26304a" stroke-width="2"/><rect x="10" y="48" width="20" height="10" fill="#fff" stroke="#26304a"/><text x="20" y="56" font-size="6" text-anchor="middle" fill="#26304a" font-family="monospace">GACHA</text><circle cx="44" cy="54" r="6" fill="#fff" stroke="#26304a" stroke-width="2"/><rect x="43" y="49" width="2" height="10" fill="#26304a" class="knob"/>
@@ -1008,11 +1123,19 @@ friend(){const FS=(title,body,cls='')=>`<fieldset class="gb ${cls}"><legend>${ti
 set(){const t=S.theme,FS=(title,body,cls='')=>`<fieldset class="gb ${cls}"><legend>${title}</legend>${body}</fieldset>`;
  const TABS=[['look','꾸미기'],['me','내 정보'],['alert','알림·소리'],...(DESK&&DESK.prefsGet?[['prog','프로그램']]:[]),['data','데이터']];if(!TABS.some(x=>x[0]===setTab))setTab='look';
  let body='';
+ let accB='';{if(!AC.rt)accB=FS('계정',`<p style="margin:0 0 6px">계정을 만들면 기록이 서버에 저장돼서 <b>컴퓨터를 바꿔도 그대로</b>예요. 백업 파일이 필요 없어요.</p><p class="mut" style="margin:0 0 10px">한 계정을 둘이 같이 쓸 수도 있어요. 꾸미기 · 일정 · 할 일 · 메모 · 작업 관리 · 플레이리스트 · 디데이 · 고양이는 같이 쓰고, 가계부 · 루틴 · 작업 시간은 사람마다 따로예요.</p>
+  <div class="acf"><input id="acem" type="email" placeholder="이메일" autocomplete="username"><input id="acpw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password"></div>
+  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="pill" data-aclogin>로그인</button><button class="soft" data-acsignup>새로 가입하기</button><button class="soft" data-acforgot style="margin-left:auto">비밀번호를 잊었어요</button></div>${ACS.err?`<div class="frerr" style="margin-top:8px">${esc(ACS.err)}</div>`:''}`);
+  else if(!AC.pid)accB=FS('계정',`<p style="margin:0 0 8px">${esc(AC.email)}로 로그인했어요. 누구로 들어갈지 골라 주세요.</p><button class="pill" data-acpick>접속자 고르기</button> <button class="soft" data-aclogout>로그아웃</button>`);
+  else{const me=acMe();accB=FS('계정',`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(AC.email)}</b><span class="mut">· ${esc(me?me.name:'')}(으)로 접속 중</span></div>
+   <div class="mut" style="margin:6px 0 10px">${ACS.busy?'서버와 맞추는 중…':ACS.err?'':AC.lastAt?'마지막으로 맞춘 시간 '+new Date(AC.lastAt).toTimeString().slice(0,5):''}</div>${ACS.err?`<div class="frerr" style="margin-bottom:8px">${esc(ACS.err)} <button class="soft" data-acsync>다시 시도</button></div>`:''}
+   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="soft" data-acsync>지금 맞추기</button><button class="soft" data-acpwch>비밀번호 바꾸기</button><button class="soft" data-aclogout style="margin-left:auto">로그아웃</button></div>`)
+   +FS(`이 계정을 쓰는 사람 (${(S.members||[]).length})`,`${(S.members||[]).map(m=>{const o=m.id===AC.pid?null:(AC.others||{})[m.id];const t=m.id===AC.pid?S.work.total:(o?o.total:0);return`<div class="row" style="padding:4px 0"><span class="grow">${esc(m.name)}${m.id===AC.pid?' <span class="mut">(나)</span>':''}</span><span class="mut">작업 ${Math.floor(t/3600)}시간</span></div>`}).join('')}<p class="mut" style="margin:6px 0 0;font-size:11.5px">다른 컴퓨터에서 같은 이메일로 로그인하고 '새 사람으로'를 고르면 같이 쓸 수 있어요.</p>`)}}
  if(setTab==='look')body=FS('색 팔레트',`<div class="presets">${PRESETS.map(([n,p],i)=>`<button class="preset" data-pre="${i}"><i>${['accent','side','panel','cell'].map(k=>`<b style="background:${p[k]}"></b>`).join('')}</i>${n}</button>`).join('')}</div><div class="pal">${[['accent','포인트 색'],['side','메뉴바·독'],['panel','창 배경'],['cell','달력 칸·카드'],['bg','바탕화면']].map(([k,l])=>`<label><input type="color" data-col="${k}" value="${t[k]}">${l}</label>`).join('')}</div><p class="mut" style="margin:8px 0 0">글자색은 고른 색에 맞춰 자동으로 바뀌어요.</p>`)+FS('일정 분류 색',`<div class="pal">${S.cats.map((c,i)=>`<label><input type="color" data-cat="${i}" value="${c.c}"><input value="${esc(c.n)}" data-catn="${i}" aria-label="분류 이름" style="min-height:38px"></label>`).join('')}</div>`)+FS('바탕화면 친구들',`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="ck"><input type="checkbox" id="peton" ${S.pet.on?'checked':''}>고양이 보이기</label><button class="soft" data-open="pet">고양이 창 열기</button><span class="mut">${S.pet.cur?esc(S.pet.cur.name||'아님이')+' · '+PSTG[Math.max(0,petStage())][1]:'아직 고양이가 없어요'}</span></div><p class="mut" style="margin:4px 0 10px">작업 10시간마다 뽑기권이 생겨요. 알을 뽑아 키우고, 츄르를 주고, 옷을 입혀요.</p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="soft" data-ddnew>+ 디데이 쪽지 붙이기</button><label class="ck"><input type="checkbox" id="booton" ${S.boot!==false?'checked':''}>켤 때 부팅 화면 보기</label></div>`)
   +FS('바탕 무늬',`<div class="patpick">${PATS.map(([k,l])=>{const[i,z]=patCss(k,S.theme.accent);return`<button class="${S.pat===k?'on':''}" data-pat="${k}" style='background-image:${i};background-size:${z}'>${l}</button>`}).join('')}</div><p class="mut" style="margin:6px 0 0">바탕화면에 깔려요. 색은 포인트 색을 따라가요.</p>`)
   +`<div class="grid2">`+FS('배경 이미지',`<input type="file" id="bgf" accept="image/*" aria-label="배경 이미지"><label class="mut" style="display:flex;align-items:center;gap:6px;margin-top:8px">흐림<input type="range" id="blur" min="0" max="20" value="${S.blur||0}" style="flex:1"></label><button class="soft" data-bgclear style="margin-top:6px">배경 지우기</button>`)
   +FS('폰트',`<input type="file" id="fontf" accept=".ttf,.otf,.woff,.woff2" aria-label="폰트 파일"><p class="mut" style="margin:6px 0">${fontName?'지금: '+esc(fontName):'지금: 기본 폰트'}</p><button class="soft" data-fontclear>기본 폰트로</button>`)+`</div>`;
- if(setTab==='me')body=FS('프로필 사진',`<div style="display:flex;gap:12px;align-items:center"><div class="av" style="${S.avatar?`background-image:url(${S.avatar})`:''}"></div><div style="display:grid;gap:6px;flex:1"><input type="file" id="avf" accept="image/*" aria-label="프로필 사진"><button data-avclear style="background:color-mix(in srgb,var(--ink) 10%,transparent)">지우기</button></div></div><p class="mut" style="margin:8px 0 0">메뉴바 오른쪽 이름 옆과 플레이리스트에 보여요. 가운데를 정사각형으로 잘라요.</p>`)+FS('내 이름',`<input id="nm" value="${esc(S.name)}" placeholder="예: 닌자타비" maxlength="12" aria-label="내 이름"><p class="mut" style="margin:6px 0 0">메뉴바 오른쪽과 플레이리스트에 보여요.</p>`);
+ if(setTab==='me')body=accB+FS('프로필 사진',`<div style="display:flex;gap:12px;align-items:center"><div class="av" style="${S.avatar?`background-image:url(${S.avatar})`:''}"></div><div style="display:grid;gap:6px;flex:1"><input type="file" id="avf" accept="image/*" aria-label="프로필 사진"><button data-avclear style="background:color-mix(in srgb,var(--ink) 10%,transparent)">지우기</button></div></div><p class="mut" style="margin:8px 0 0">메뉴바 오른쪽 이름 옆과 플레이리스트에 보여요. 가운데를 정사각형으로 잘라요.</p>`)+FS('내 이름',`<input id="nm" value="${esc(S.name)}" placeholder="예: 닌자타비" maxlength="12" aria-label="내 이름"><p class="mut" style="margin:6px 0 0">메뉴바 오른쪽과 플레이리스트에 보여요.</p>`);
  if(setTab==='alert')body=FS('일정 알림',DESK&&DESK.notify?`<label class="ck"><input type="checkbox" id="ntfon" ${S.ntfOn?'checked':''}>일정 알림 받기</label><p class="mut" style="margin:4px 0 0">시간이 있는 일정은 10분 전에, 마감 일정은 전날에 윈도우 알림으로 알려 줘요.</p>`:'<p class="mut" style="margin:0">일정 알림은 exe 프로그램에서만 돼요.</p>')
   +FS('효과음',`<label class="mut" style="display:flex;align-items:center;gap:6px">레벨 업 · 목표 달성<input type="range" id="sfxv" min="0" max="100" value="${Math.round(S.sfxVol*100)}" style="flex:1"><span id="sfxvt" style="width:34px;text-align:right">${S.sfxVol>0?Math.round(S.sfxVol*100)+'%':'끔'}</span></label><button class="soft" data-sfxtest style="margin-top:6px">미리 듣기</button>`);
  if(setTab==='prog')body=FS('창',`<label class="ck"><input type="checkbox" id="pftray" ${prefs.tray?'checked':''}>닫으면 트레이로 숨기기</label><p class="mut" style="margin:2px 0 10px 22px">✕를 눌러도 꺼지지 않고 시계 옆 트레이에 숨어서, 작업 타이머가 계속 돌아요.</p><label class="ck"><input type="checkbox" id="pfauto" ${prefs.autostart?'checked':''}>윈도우 켤 때 자동 실행</label><p class="mut" style="margin:2px 0 0 22px">컴퓨터를 켜면 트레이에 조용히 켜져요.</p>`)
@@ -1168,6 +1291,15 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-day
  if(d.ddnew!==undefined){ddEdit(null);return}
  if(d.help){helpT=d.help;render();const b=$('#w-help .hbody');if(b)b.scrollTop=0;return}
  if(d.stab){setTab=d.stab;render();return}
+ if(d.aclogin!==undefined||d.acsignup!==undefined){const su=d.acsignup!==undefined;ACS.err='';const em=$('#acem').value,pw=$('#acpw').value;t.disabled=true;acLogin(em,pw,su).catch(e=>{ACS.err=acErr(e);render()});return}
+ if(d.acpick!==undefined){acAuthFetch('/rest/v1/vault?select=part,rev,data').then(rows=>{const sh=(rows||[]).find(r=>r.part==='shared');if(sh)acChoose(sh,rows);else acAfterLogin()}).catch(e=>toast(acErr(e)));return}
+ if(d.acsync!==undefined){ACS.err='';acSync(true);render();return}
+ if(d.aclogout!==undefined){acLogout();return}
+ if(d.acpwch!==undefined){modal(`<h2 style="font-size:17px">비밀번호 바꾸기</h2><input id="np" type="password" placeholder="새 비밀번호 (6자 이상)"><div class="acts2"><button class="soft" data-x>취소</button><button class="pill" id="ok">바꾸기</button></div>`,(m,c)=>m.querySelector('#ok').onclick=()=>{const p=m.querySelector('#np').value;if(p.length<6){toast('6자 이상으로 해 주세요');return}acAuthFetch('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:p})}).then(()=>{c();toast('비밀번호를 바꿨어요')}).catch(e=>toast(acErr(e)))});return}
+ if(d.acforgot!==undefined){modal(`<h2 style="font-size:17px">비밀번호 다시 만들기</h2><p class="mut" style="margin:0">가입한 이메일로 6자리 코드를 보내요.</p><div style="display:flex;gap:6px"><input id="fem" type="email" placeholder="이메일" value="${esc($('#acem')?.value||'')}"><button class="soft" id="fsend" style="flex:none">코드 보내기</button></div><input id="fcode" placeholder="메일로 받은 6자리 코드" maxlength="10"><input id="fpw" type="password" placeholder="새 비밀번호 (6자 이상)"><div class="acts2"><button class="soft" data-x>취소</button><button class="pill" id="ok">바꾸고 로그인</button></div>`,(m,c)=>{
+  m.querySelector('#fsend').onclick=()=>{const em=m.querySelector('#fem').value.trim();acAuthFetch('/auth/v1/recover',{method:'POST',body:JSON.stringify({email:em})},false).then(()=>toast('메일을 보냈어요. 메일함을 확인해 주세요')).catch(e=>toast(acErr(e)))};
+  m.querySelector('#ok').onclick=async()=>{const em=m.querySelector('#fem').value.trim(),code=m.querySelector('#fcode').value.trim(),pw=m.querySelector('#fpw').value;if(pw.length<6){toast('비밀번호는 6자 이상이에요');return}
+   try{const j=await acAuthFetch('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:'recovery',email:em,token:code})},false);AC={email:em,pid:''};acSession(j);await acAuthFetch('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:pw})});c();toast('비밀번호를 바꿨어요');AB={};abSave();await acAfterLogin();render()}catch(e){toast(/token|expired|invalid/i.test(e.message)?'코드가 맞지 않거나 시간이 지났어요':acErr(e))}}});return}
  if(d.fron!==undefined){FA.on=1;faSave();FR.err='';frPaint();frSync(true);return}
  if(d.frretry!==undefined){FR.err='';frSync(true);frPaint();return}
  if(d.frcopy!==undefined){navigator.clipboard?.writeText(frShow(FA.code)).then(()=>toast('친구 코드를 복사했어요'),()=>toast('코드: '+frShow(FA.code)));return}
@@ -1216,8 +1348,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-day
  else if(d.mi){memoId=d.mi;render()}
  else if(d.delmemo!==undefined)confirmBox('이 메모를 지울까요?',()=>{S.memos=S.memos.filter(x=>x.id!==memoId);save();render()});
  else if(d.pre){S.theme={...PRESETS[+d.pre][1]};save();theme();render();toast(PRESETS[+d.pre][0]+' 색으로 바꿨어요')}
- else if(d.fontclear!==undefined){[...document.fonts].forEach(f=>{if(f.family.replace(/"/g,'')==='UserFont')document.fonts.delete(f)});fontName='';dbDo('f','readwrite',s=>s.delete('font'));render();toast('기본 폰트로 돌렸어요')}
- else if(d.bgclear!==undefined){S.bg='';save();bg();toast('배경을 지웠어요')}
+ else if(d.fontclear!==undefined){[...document.fonts].forEach(f=>{if(f.family.replace(/"/g,'')==='UserFont')document.fonts.delete(f)});fontName='';dbDo('f','readwrite',s=>s.delete('font'));if(AC.pid){S.fontRef=null;AC.fontV=null;acSave();save()}render();toast('기본 폰트로 돌렸어요')}
+ else if(d.bgclear!==undefined){S.bg='';if(AC.pid){S.bgRef=null;AC.bgV=null;acSave()}save();bg();toast('배경을 지웠어요')}
  else if(d.clear!==undefined)confirmBox('모든 기록을 지울까요?',()=>{Object.assign(S,{sample:false,events:[],todos:[],tasks:[],money:[],memos:[],rchk:{},stamps:{}});save();render();toast('깨끗해졌어요')});
  else if(d.go){$('#q').value='';if(d.go==='cal'&&d.arg)anchor=parse(d.arg);if(d.go==='memo')memoId=d.arg;openWin(d.go)}
 });
@@ -1240,8 +1372,8 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='wtp'){if(S.work.run){wtCommit();S.work.run.prog=t.value}S.work.sel=t.value;save();render()}
  if(t.id==='catF'){catF=t.value;render()}
  if(t.dataset.col||t.dataset.cat||t.dataset.catn)render();
- if(t.id==='bgf'&&t.files[0]){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.bg=c.toDataURL('image/jpeg',.82);save();bg();toast('배경을 바꿨어요')};im.src=r.result};r.readAsDataURL(t.files[0])}
- if(t.id==='fontf'&&t.files[0]){const f=t.files[0];f.arrayBuffer().then(buf=>useFont(buf,f.name).then(ok=>{if(ok){dbDo('f','readwrite',s=>s.put({buf,name:f.name},'font'));render();toast('폰트를 바꿨어요')}}))}
+ if(t.id==='bgf'&&t.files[0]){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.bg=c.toDataURL('image/jpeg',.82);save();bg();toast('배경을 바꿨어요');if(AC.pid)c.toBlob(bl=>acUp('bg',bl).then(()=>{S.bgRef={v:Date.now()};AC.bgV=S.bgRef.v;acSave();save()}).catch(()=>toast('배경을 서버에 못 올렸어요')),'image/jpeg',.82)};im.src=r.result};r.readAsDataURL(t.files[0])}
+ if(t.id==='fontf'&&t.files[0]){const f=t.files[0];f.arrayBuffer().then(buf=>useFont(buf,f.name).then(ok=>{if(ok){dbDo('f','readwrite',s=>s.put({buf,name:f.name},'font'));if(AC.pid)acUp('font',new Blob([buf])).then(()=>{S.fontRef={name:f.name,v:Date.now()};AC.fontV=S.fontRef.v;acSave();save()}).catch(()=>toast('폰트를 서버에 못 올렸어요'));render();toast('폰트를 바꿨어요')}}))}
 });
 document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='q'){if(t.value.trim()){const w=W('search');if(!w.open){w.open=1;w.min=0;w.z=++topZ}}render();$('#q').focus()}
@@ -1256,7 +1388,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='ytvol'){S.ytVol=t.value/100;DESK.ytCmd('vol',S.ytVol);saveSoon()}
  if(t.dataset.wproc){const p=S.work.progs.find(x=>x.id===t.dataset.wproc);if(p){p.proc=t.value.trim().replace(/\.exe$/i,'');saveSoon()}}
  if(t.id==='stmsg'){S.status=t.value;saveSoon()}
- if(t.id==='nm'){S.name=t.value.trim();save();chrome()}
+ if(t.id==='nm'){S.name=t.value.trim();if(AC.pid){const me=acMe();if(me&&S.name)me.name=S.name.slice(0,12)}save();chrome()}
  if(t.id==='mtitle'||t.id==='mbody'){const m=S.memos.find(x=>x.id===memoId);m[t.id==='mtitle'?'title':'body']=t.value;m.upd=Date.now();save();const b=document.querySelector(`.mitem[data-mi="${memoId}"]`);if(b&&t.id==='mtitle')b.firstChild.textContent=t.value||'제목 없음'}
 });
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
@@ -1266,7 +1398,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='kform'){S.tasks.push({id:uid(),title:$('#kt').value.trim(),st:0,due:$('#kd').value});save();render();$('#kt').focus()}
  if(f.id==='mform'){S.money.push({id:uid(),date:$('#md').value,type:$('#mt').value,amt:Math.abs(+$('#ma').value),memo:$('#mmemo').value.trim()});save();render();toast('기록했어요')}
 });
-petInit();petAccrue();theme();bg();render();bootShow();renderStk();ddRender();petRender();setInterval(petTick,3000);setInterval(()=>{petRender();ddRender()},60000);achCheck();setInterval(achCheck,20000);setInterval(petAccrue,15000);setInterval(petNightTick,1000);if(!S.pet.intro&&location.hash!=='#mini')setTimeout(()=>{S.pet.intro=1;save();modal(`<h2 style="font-size:18px">🎟 고양이 뽑기권이 도착했어요!</h2><p style="margin:0">알을 뽑아서 고양이를 키워 보세요. 작업 시간이 쌓이면 자라고, 10시간마다 뽑기권이 또 생겨요.</p><div class="acts2"><button class="soft" data-x>나중에</button><button class="pill" id="ok">뽑으러 가기</button></div>`,(m,c)=>m.querySelector('#ok').onclick=()=>{c();petTab='gacha';openWin('pet')})},S.boot===false?700:2900);tick();setInterval(tick,15000);wtTick();setInterval(wtTick,1000);ntfTick();setInterval(ntfTick,30000);frTick();setInterval(frTick,15000);setInterval(()=>{if(FA.on&&!FR.busy)frPokes()},30000);if(DESK&&DESK.mini){const b=$('#miniBtn');if(b)b.hidden=false}addEventListener('pagehide',wtCommit);document.addEventListener('visibilitychange',()=>{if(document.hidden)wtCommit()});if(wtStale)setTimeout(()=>toast('앱이 꺼져 있던 동안은 작업 시간을 세지 않았어요'),600);
+petInit();petAccrue();theme();bg();render();bootShow();renderStk();ddRender();petRender();setInterval(petTick,3000);setInterval(()=>{petRender();ddRender()},60000);achCheck();setInterval(achCheck,20000);setInterval(petAccrue,15000);setInterval(petNightTick,1000);let welcomed=false;setTimeout(()=>{welcomed=acWelcome()},S.boot===false?500:2700);if(!S.pet.intro&&location.hash!=='#mini')setTimeout(function pi(){if(document.querySelector('.modal')){setTimeout(pi,1500);return}S.pet.intro=1;save();modal(`<h2 style="font-size:18px">🎟 고양이 뽑기권이 도착했어요!</h2><p style="margin:0">알을 뽑아서 고양이를 키워 보세요. 작업 시간이 쌓이면 자라고, 10시간마다 뽑기권이 또 생겨요.</p><div class="acts2"><button class="soft" data-x>나중에</button><button class="pill" id="ok">뽑으러 가기</button></div>`,(m,c)=>m.querySelector('#ok').onclick=()=>{c();petTab='gacha';openWin('pet')})},S.boot===false?700:2900);tick();setInterval(tick,15000);wtTick();setInterval(wtTick,1000);ntfTick();setInterval(ntfTick,30000);frTick();setInterval(frTick,15000);if(location.hash!=='#mini'){setTimeout(()=>{if(AC.pid)acSync()},2500);setInterval(()=>{if(AC.pid)acSync()},20000)}setInterval(()=>{if(FA.on&&!FR.busy)frPokes()},30000);if(DESK&&DESK.mini){const b=$('#miniBtn');if(b)b.hidden=false}addEventListener('pagehide',wtCommit);document.addEventListener('visibilitychange',()=>{if(document.hidden)wtCommit()});if(wtStale)setTimeout(()=>toast('앱이 꺼져 있던 동안은 작업 시간을 세지 않았어요'),600);
 addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,200)});
 }
 </script>
