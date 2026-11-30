@@ -10,7 +10,8 @@ const https = require('https');
 const BUNDLED_VER = ctx.bundledVer;
 const curFile = () => path.join(app.getPath('userData'), 'current.json');
 const cfgFile = () => path.join(app.getPath('userData'), 'update.json');
-function readCfg() { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch (e) { return {}; } }
+const DEFAULT_REPO = 'myaj3828-png/notavirus';
+function readCfg() { let c = {}; try { c = JSON.parse(fs.readFileSync(cfgFile(), 'utf8')) || {}; } catch (e) {} if (!c.repo) c.repo = DEFAULT_REPO; return c; }
 function localVer() { try { return Number(JSON.parse(fs.readFileSync(curFile(), 'utf8')).v) || 0; } catch (e) { return 0; } }
 function curVer() { return Math.max(BUNDLED_VER, localVer()); }
 function entryFile() { return path.join(ctx.dir, 'index.html'); }
