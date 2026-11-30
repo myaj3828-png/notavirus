@@ -1,6 +1,6 @@
 // 정말바이러스아닙니다 — 프로그램 본체 (core.js) · 자동 업데이트로 바뀔 수 있는 부분
 module.exports = function startCore(ctx) {
-const { app, BrowserWindow, shell, powerMonitor, Menu, ipcMain, session } = require('electron');
+const { app, BrowserWindow, shell, powerMonitor, Menu, ipcMain, session, Tray, nativeImage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -60,6 +60,69 @@ try {
   let nxt = ''; try { nxt = JSON.parse(fs.readFileSync(curFile(), 'utf8')).dir; } catch (e) {}
   for (const n of fs.readdirSync(ud)) if (/^ui-v\d+$/.test(n) && n !== keep && n !== nxt) fs.rmSync(path.join(ud, n), { recursive: true, force: true });
 } catch (e) {}
+// ── 프로그램 설정 (트레이 · 자동 실행 · 미니 창 위치) ─────────────────────
+const prefFile = () => path.join(app.getPath('userData'), 'prefs.json');
+function readPrefs() { try { return Object.assign({ tray: true, autostart: false }, JSON.parse(fs.readFileSync(prefFile(), 'utf8'))); } catch (e) { return { tray: true, autostart: false }; } }
+function writePrefs(p) { try { fs.writeFileSync(prefFile(), JSON.stringify(p)); } catch (e) {} }
+const exePath = () => process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+function applyAutostart(on) {
+  try { app.setLoginItemSettings({ openAtLogin: !!on, path: exePath(), args: ['--hidden'] }); } catch (e) {}
+}
+ipcMain.handle('prefs-get', () => { const p = readPrefs(); return { tray: !!p.tray, autostart: !!p.autostart }; });
+ipcMain.handle('prefs-set', (_e, k, v) => {
+  const p = readPrefs();
+  if (k === 'tray' || k === 'autostart') { p[k] = !!v; writePrefs(p); if (k === 'autostart') applyAutostart(v); }
+  return { tray: !!p.tray, autostart: !!p.autostart };
+});
+let quitting = false, tray = null, trayHintShown = false;
+app.on('before-quit', () => { quitting = true; });
+function showMain() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function makeTray() {
+  if (tray) return;
+  try {
+    const img = nativeImage.createFromPath(path.join(ctx.bundledDir, 'icon.png')).resize({ width: 16, height: 16 });
+    tray = new Tray(img);
+    tray.setToolTip('정말바이러스아닙니다');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: '열기', click: showMain },
+      { label: '미니 모드', click: () => toggleMini() },
+      { type: 'separator' },
+      { label: '완전히 종료', click: () => { quitting = true; app.quit(); } },
+    ]));
+    tray.on('click', showMain);
+  } catch (e) { tray = null; }
+}
+
+// ── 윈도우 알림 ─────────────────────────────────────────────────────
+ipcMain.on('notify', (_e, d) => {
+  try {
+    if (!Notification.isSupported()) return;
+    const n = new Notification({ title: String(d && d.title || '정말바이러스아닙니다').slice(0, 80), body: String(d && d.body || '').slice(0, 200), icon: path.join(ctx.bundledDir, 'icon.png') });
+    n.on('click', showMain);
+    n.show();
+  } catch (e) {}
+});
+
+// ── 미니 모드 (항상 위에 떠 있는 작은 창) ────────────────────────────────
+let mini = null;
+function toggleMini(force) {
+  const open = force === undefined ? !(mini && !mini.isDestroyed()) : force;
+  if (!open) { if (mini && !mini.isDestroyed()) mini.close(); return; }
+  if (mini && !mini.isDestroyed()) { mini.show(); return; }
+  const p = readPrefs();
+  mini = new BrowserWindow({ width: 300, height: 138, x: p.miniX, y: p.miniY, frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true,
+    maximizable: false, minimizable: false, backgroundColor: '#dde6f2', title: '미니 모드', icon: path.join(ctx.bundledDir, 'icon.png'),
+    webPreferences: { preload: path.join(ctx.dir, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  mini.setAlwaysOnTop(true, 'floating');
+  mini.loadFile(entryFile(), { hash: 'mini' });
+  mini.on('moved', () => { if (!mini) return; const [x, y] = mini.getPosition(); const q = readPrefs(); q.miniX = x; q.miniY = y; writePrefs(q); });
+  mini.on('closed', () => { mini = null; send('mini-open', false); });
+  send('mini-open', true);
+}
+ipcMain.on('mini', (_e, a) => { if (a === 'open') toggleMini(true); else if (a === 'close') toggleMini(false); else if (a === 'toggle') toggleMini(); });
+ipcMain.on('mini-state', (_e, d) => { if (mini && !mini.isDestroyed()) mini.webContents.send('mini-state', d); });
+ipcMain.on('mini-cmd', (_e, c) => { if (c === 'main') { showMain(); return; } send('mini-cmd', String(c)); });
+
 ipcMain.handle('update-info', () => ({ repo: readCfg().repo || '', v: curVer() }));
 ipcMain.handle('set-repo', (_e, repo) => {
   repo = String(repo || '').trim();
@@ -172,13 +235,18 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+    showMain();
   });
-  app.whenReady().then(() => { createWindow(); startTracker(); });
+  app.whenReady().then(() => {
+    if (process.platform === 'win32') app.setAppUserModelId('com.ninjatabi.notavirus');
+    createWindow(); makeTray(); startTracker();
+    const p = readPrefs(); if (p.autostart) applyAutostart(true);
+  });
 }
 
 function createWindow() {
   Menu.setApplicationMenu(null);
+  const startHidden = process.argv.includes('--hidden');
   win = new BrowserWindow({
     width: 1366,
     height: 860,
@@ -187,6 +255,7 @@ function createWindow() {
     title: '정말바이러스아닙니다',
     icon: path.join(ctx.bundledDir, 'icon.png'),
     backgroundColor: '#dde6f2',
+    show: false,
     frame: false,            // 윈도우 기본 제목줄 없이 (─ □ ✕ 는 앱 메뉴바에)
     resizable: true,         // 가장자리를 끌어서 크기 조절
     autoHideMenuBar: true,
@@ -208,9 +277,15 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith('file://')) { e.preventDefault(); if (/^https?:\/\//i.test(url)) shell.openExternal(url); }
   });
+  win.once('ready-to-show', () => { if (!startHidden) win.show(); });
+  win.on('close', (e) => {
+    if (quitting || !readPrefs().tray) return;
+    e.preventDefault(); win.hide();
+    if (!trayHintShown && Notification.isSupported()) { trayHintShown = true; try { new Notification({ title: '정말바이러스아닙니다', body: '작업표시줄 오른쪽 아래(트레이)에 숨어 있어요. 완전히 끄려면 트레이 아이콘을 오른쪽 클릭하세요.', icon: path.join(ctx.bundledDir, 'icon.png') }).show(); } catch (e2) {} }
+  });
   win.on('maximize', () => send('win-state', { max: true }));
   win.on('unmaximize', () => send('win-state', { max: false }));
-  win.on('closed', () => { win = null; if (yt && !yt.isDestroyed()) yt.destroy(); });
+  win.on('closed', () => { win = null; if (yt && !yt.isDestroyed()) yt.destroy(); if (mini && !mini.isDestroyed()) mini.destroy(); });
 }
 
 // ── 지금 화면 맨 앞에 있는 프로그램 알아내기 (윈도우 전용) ──────────────

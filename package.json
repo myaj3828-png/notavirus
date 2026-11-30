@@ -1,7 +1,7 @@
 {
   "name": "notavirus-diary",
   "productName": "정말바이러스아닙니다",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "정말바이러스아닙니다 - 레트로 다이어리 달력",
   "main": "main.js",
   "author": "닌자타비",

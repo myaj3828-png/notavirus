@@ -23,6 +23,16 @@ contextBridge.exposeInMainWorld('desk', {
   ytLoginState: () => ipcRenderer.invoke('yt-login-state'),
   onYtLogin(cb) { ipcRenderer.on('yt-login', (_e, v) => { try { cb(v); } catch (err) {} }); },
   onYt(cb) { ipcRenderer.on('yt-state', (_e, d) => { try { cb(d); } catch (err) {} }); },
+  // 프로그램 설정 · 알림 · 미니 모드
+  prefsGet: () => ipcRenderer.invoke('prefs-get'),
+  prefsSet: (k, v) => ipcRenderer.invoke('prefs-set', String(k), !!v),
+  notify: (title, body) => ipcRenderer.send('notify', { title: String(title || ''), body: String(body || '') }),
+  mini: (a) => ipcRenderer.send('mini', String(a)),
+  onMiniOpen(cb) { ipcRenderer.on('mini-open', (_e, v) => { try { cb(!!v); } catch (err) {} }); },
+  miniState: (d) => ipcRenderer.send('mini-state', d),
+  onMiniState(cb) { ipcRenderer.on('mini-state', (_e, d) => { try { cb(d); } catch (err) {} }); },
+  miniCmd: (c) => ipcRenderer.send('mini-cmd', String(c)),
+  onMiniCmd(cb) { ipcRenderer.on('mini-cmd', (_e, c) => { try { cb(String(c)); } catch (err) {} }); },
   onUpdate(cb) {
     ipcRenderer.on('update-status', (_e, data) => { try { cb(data); } catch (err) { console.error(err); } });
   },
