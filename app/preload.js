@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('desk', {
   onWinState(cb) { ipcRenderer.on('win-state', (_e, d) => { try { cb(d); } catch (err) {} }); },
   // 유튜브 재생
   ytPlay: (url) => ipcRenderer.invoke('yt-play', String(url || '')),
+  ytTitle: (url) => ipcRenderer.invoke('yt-title', String(url || '')),
   ytCmd: (cmd, arg) => ipcRenderer.invoke('yt-cmd', String(cmd), arg),
   ytLogin: () => ipcRenderer.invoke('yt-login'),
   ytLogout: () => ipcRenderer.invoke('yt-logout'),

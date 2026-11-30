@@ -169,6 +169,12 @@ function ytPoll() {
     } catch (e) { /* 페이지 바뀌는 중 */ }
   }, 700);
 }
+ipcMain.handle('yt-title', async (_e, url) => {
+  url = String(url || '');
+  if (!/^https:\/\/www\.youtube\.com\/(watch\?v=[\w-]{11}|playlist\?list=[\w-]+)$/.test(url)) return '';
+  try { const j = JSON.parse((await get('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url))).toString('utf8')); return String(j.title || '').slice(0, 120); }
+  catch (err) { return ''; }
+});
 ipcMain.handle('yt-play', (_e, url) => {
   url = String(url || '');
   if (!/^https:\/\/(www\.)?youtube\.com\/(watch|playlist)\?/.test(url)) return false;

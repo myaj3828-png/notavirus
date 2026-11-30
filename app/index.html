@@ -157,6 +157,15 @@ ol.plist{list-style:none;margin:0;min-height:90px}
 #mini .song{flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:12px}
 #mini .song span{display:inline-block;padding-left:100%;animation:marq 12s linear infinite}
 #mini .gb{height:6px;background:#fff;border:1px solid var(--sh)}#mini .gb i{display:block;height:100%;background:var(--accent)}
+.tabs{display:flex;padding-left:4px;border-bottom:1px solid var(--sh);flex-wrap:wrap}
+.tab{min-height:25px;padding:0 13px;font:12.5px var(--bf);color:#1f2633;background:var(--bg1);border:1px solid var(--bb);border-bottom:0;border-radius:4px 4px 0 0;margin-right:-1px;position:relative;top:1px;box-shadow:inset 0 1px 0 rgba(255,255,255,.85)}
+.tab:hover{background:var(--bgh)}.tab.on{background:var(--panel);font-weight:700;z-index:1;border-color:var(--sh);border-bottom:1px solid var(--panel);min-height:28px;margin-top:-3px}
+.tabp{border:1px solid var(--sh);border-top:0;padding:12px;background:var(--panel);display:grid;gap:12px}
+fieldset.gb{border:1px solid var(--sh);box-shadow:inset 1px 1px 0 #fff,1px 1px 0 #fff;margin:0;padding:8px 12px 12px;min-width:0}
+.gb legend{padding:0 5px;font-size:12.5px;font-weight:700;color:var(--panelInk)}
+.gb.danger{border-color:#d8a19c}.gb.danger legend{color:#b3261e}.danger-b{color:#b3261e!important;border-color:#d8a19c!important}
+.ck{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.tabp .grid2{gap:12px}
 /* dock */
 #dock{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:20;display:flex;align-items:flex-end;gap:2px;padding:4px 6px 2px;border-radius:0;background:var(--face);border:2px solid;border-color:var(--hi) var(--sh) var(--sh) var(--hi);outline:1px solid var(--dk);box-shadow:4px 4px 0 rgba(30,40,70,.18);max-width:calc(100vw - 12px)}
 .dk{position:relative;width:52px;padding:2px 0 0;min-height:0;display:grid;justify-items:center;gap:2px;border:1px solid transparent}
@@ -448,8 +457,14 @@ const rList=k=>{const l=S.rchk[k]||[];return S.routines.map(r=>`<label class="rr
 const svg=p=>`<svg viewBox="0 0 24 24" fill="currentColor">${p}</svg>`;
 
 /* playlist helpers */
+const ytTitleCache={};
+async function ytTitle(p){const u=ytUrl(p);if(u in ytTitleCache)return ytTitleCache[u];let t='';
+ try{if(DESK&&DESK.ytTitle)t=await DESK.ytTitle(u)||'';else{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent(u));const j=await r.json();t=j.title||''}}catch(_){}
+ t=String(t).trim().slice(0,80);if(t)ytTitleCache[u]=t;return t}
+const ytDef=t=>/^유튜브 (영상|재생목록) \d+$/.test(t);
+function ytFill(items){items.forEach(x=>{if(!ytDef(x.title))return;ytTitle(x).then(t=>{if(t&&ytDef(x.title)){x.title=t;save();render()}})})}
 function addYt(text,tt){const ps=text.split(/\s+/).map(ytParse).filter(Boolean);if(!ps.length){toast('유튜브 링크를 못 찾았어요');return false}
- ps.forEach((p,i)=>S.yt.push({id:uid(),...p,title:tt&&ps.length===1?tt:(tt?tt+' '+(i+1):(p.list?'유튜브 재생목록 ':'유튜브 영상 ')+(S.yt.length+1))}));save();render();toast(ps.length+'곡 추가했어요');return true}
+ const nw=ps.map((p,i)=>({id:uid(),...p,title:tt&&ps.length===1?tt:(tt?tt+' '+(i+1):(p.list?'유튜브 재생목록 ':'유튜브 영상 ')+(S.yt.length+i+1))}));S.yt.push(...nw);save();render();ytFill(nw);toast(ps.length+'곡 추가했어요');return true}
 /* work timer */
 const CYC=998;
 const hms=x=>{x=Math.max(0,Math.floor(x));return`${Math.floor(x/3600)}:${pad(Math.floor(x/60)%60)}:${pad(x%60)}`};
@@ -487,7 +502,7 @@ if(YTIN&&DESK.onYt)DESK.onYt(st=>{if(!st||ytS.i<0)return;const was=ytS.playing,w
 if(DESK&&DESK.win){document.body.classList.add('frameless');$('#wc').hidden=false;const sm=m=>{const b=document.querySelector('[data-wc="max"]');if(b){b.textContent=m?'❐':'□';b.setAttribute('aria-label',m?'이전 크기로':'최대화')}};
  DESK.onWinState&&DESK.onWinState(d=>sm(d&&d.max));DESK.winState&&DESK.winState().then(d=>sm(d&&d.max)).catch(()=>{});
  $('#mbar').addEventListener('dblclick',e=>{if(!e.target.closest('button,input,.me'))DESK.win('max')})}
-let upInfo={repo:'',v:'-'},upMsg='';let prefs={tray:true,autostart:false};
+let upInfo={repo:'',v:'-'},upMsg='';let setTab='look';let prefs={tray:true,autostart:false};
 if(DESK&&DESK.prefsGet)DESK.prefsGet().then(p=>{if(p){prefs=p;render()}}).catch(()=>{});
 const UPM={norepo:'저장소 주소를 적어 주세요',latest:'최신 버전이에요',error:'확인하지 못했어요',ready:'새 버전 준비 완료',checking:'확인 중...'};
 if(DESK&&DESK.updateInfo){DESK.updateInfo().then(i=>{if(i){upInfo=i;render()}}).catch(()=>{});
@@ -580,25 +595,20 @@ music(){const ids=S.yt.filter(x=>x.vid).map(x=>x.vid).slice(0,50);if(ySel>=S.yt.
  <div class="plctl"><button class="ctlb" data-ysel="-1" aria-label="이전 곡">${ic('<path d="M6 5h2v14H6zM20 5v14L9 12z"/>')}</button>${YTIN?`<button class="ctlb" data-yplay aria-label="${ytS.playing&&ytS.i===ySel?'일시정지':'재생'}" ${t?'':'disabled'}>${ytS.playing&&ytS.i===ySel?ic('<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'):ic('<path d="M7 4v16l13-8z"/>')}</button><button class="ctlb" data-ystop aria-label="정지" ${ytS.i<0?'disabled':''}>${ic('<path d="M6 6h12v12H6z"/>')}</button>`:t?`<a class="ctlb" href="${ytUrl(t)}" target="_blank" rel="noopener" aria-label="유튜브에서 재생" title="유튜브에서 재생">${ic('<path d="M7 4v16l13-8z"/>')}</a>`:`<button class="ctlb" disabled>${ic('<path d="M7 4v16l13-8z"/>')}</button>`}<button class="ctlb" data-ysel="1" aria-label="다음 곡">${ic('<path d="M16 5h2v14h-2zM4 5v14l11-7z"/>')}</button>
  ${YTIN?`<label class="vol" style="margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px;flex:1;max-width:140px">음량<input type="range" id="ytvol" min="0" max="100" value="${Math.round(S.ytVol*100)}" aria-label="음량"></label>`:''}${!YTIN&&ids.length?`<a class="ctlb" href="https://www.youtube.com/watch_videos?video_ids=${shuf.join(',')}" target="_blank" rel="noopener" aria-label="섞어서 재생" title="섞어서 재생">${ic('<path d="M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6C14.3 16 15.5 17 17.5 17H19v2.5L23 16l-4-3.5V15h-1.5c-1 0-1.6-.5-2.3-1.7l-2.4-4.6C11.5 6.3 9.6 5 6.5 5H3zm14.5 0H19v2.5L23 6l-4-3.5V5h-1.5c-1.6 0-2.8.6-3.8 1.6l1.2 2c.8-1 1.5-1.6 2.6-1.6zM3 15h3.5c1 0 1.7-.5 2.4-1.5l1.2 2C9.1 16.4 8 17 6.5 17H3z"/>')}</a><a class="ctlb" href="https://www.youtube.com/watch_videos?video_ids=${ids.join(',')}" target="_blank" rel="noopener" style="width:auto;padding:0 8px;font-size:12px" title="유튜브에서 이어서 재생">전체 재생</a>`:''}</div>
  </div>`},
-set(){const t=S.theme;
- return`<div class="grid2">
- <div class="card" style="grid-column:1/-1"><h3>색 팔레트</h3><div class="presets">${PRESETS.map(([n,p],i)=>`<button class="preset" data-pre="${i}"><i>${['accent','side','panel','cell'].map(k=>`<b style="background:${p[k]}"></b>`).join('')}</i>${n}</button>`).join('')}</div>
- <div class="pal">${[['accent','포인트 색'],['side','메뉴바·독'],['panel','창 배경'],['cell','달력 칸·카드'],['bg','바탕화면']].map(([k,l])=>`<label><input type="color" data-col="${k}" value="${t[k]}">${l}</label>`).join('')}</div>
- <h3 style="margin:16px 0 8px">일정 분류 색</h3><div class="pal">${S.cats.map((c,i)=>`<label><input type="color" data-cat="${i}" value="${c.c}"><input value="${esc(c.n)}" data-catn="${i}" aria-label="분류 이름" style="min-height:38px"></label>`).join('')}</div>
- <p class="mut" style="margin:10px 0 0">글자색은 고른 색에 맞춰 자동으로 바뀌어요.</p></div>
-
- <div class="card" style="grid-column:1/-1"><h3>바탕 무늬</h3><div class="patpick">${PATS.map(([k,l])=>{const[i,z]=patCss(k,S.theme.accent);return`<button class="${S.pat===k?'on':''}" data-pat="${k}" style='background-image:${i};background-size:${z}'>${l}</button>`}).join('')}</div><p class="mut" style="margin:8px 0 0">바탕화면에 깔려요. 색은 포인트 색을 따라가요.</p></div>
-
- <div class="card"><h3>프로필 사진</h3><div style="display:flex;gap:12px;align-items:center"><div class="av" style="${S.avatar?`background-image:url(${S.avatar})`:''}"></div><div style="display:grid;gap:6px;flex:1"><input type="file" id="avf" accept="image/*" aria-label="프로필 사진"><button data-avclear style="background:color-mix(in srgb,var(--ink) 10%,transparent)">지우기</button></div></div><p class="mut" style="margin:8px 0 0">메뉴바 오른쪽 이름 옆과 플레이리스트에 보여요. 가운데를 정사각형으로 잘라요.</p></div>
- <div class="card"><h3>내 이름</h3><input id="nm" value="${esc(S.name)}" placeholder="예: 닌자타비" maxlength="12"><p class="mut" style="margin:6px 0 0">메뉴바의 앱 이름과 오른쪽 이름에 표시돼요.</p></div>
- <div class="card"><h3>배경 이미지</h3><input type="file" id="bgf" accept="image/*"><label class="mut" style="display:block;margin-top:10px">흐림 정도<input type="range" id="blur" min="0" max="20" value="${S.blur||0}"></label><button class="soft" data-bgclear style="margin-top:6px;background:color-mix(in srgb,var(--ink) 10%,transparent)">배경 지우기</button></div>
- <div class="card"><h3>폰트</h3><p class="mut" style="margin:0 0 8px">폰트 파일(.ttf .otf .woff)을 올리면 앱 글씨가 바뀌어요.</p><input type="file" id="fontf" accept=".ttf,.otf,.woff,.woff2"><p class="mut" style="margin:6px 0">${fontName?'지금: '+esc(fontName):'지금: 기본 폰트'}</p><button data-fontclear style="background:color-mix(in srgb,var(--ink) 10%,transparent)">기본 폰트로</button></div>
- ${DESK&&DESK.setRepo?`<div class="card"><h3>업데이트</h3><p class="mut" style="margin:0 0 6px">GitHub 저장소를 적어 두면, 켤 때마다 새 버전을 확인해서 저절로 바꿔요.</p><input id="uprepo" value="${esc(upInfo.repo)}" placeholder="사용자이름/notavirus" aria-label="GitHub 저장소"><div class="acts2" style="margin-top:6px;align-items:center"><span class="mut" id="upst" style="margin-right:auto">${esc(upMsg)}</span><button class="pill" data-upchk>저장하고 확인</button></div><p class="mut" style="margin:6px 0 0">지금 버전: v${esc(upInfo.v)}</p></div>`:''}
- <div class="card"><h3>알림 · 효과음</h3>${DESK&&DESK.notify?`<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="ntfon" ${S.ntfOn?'checked':''}>일정 알림 받기</label><p class="mut" style="margin:2px 0 8px">시간이 있는 일정은 10분 전에, 마감 일정은 전날에 윈도우 알림으로 알려 줘요.</p>`:''}
- <label class="mut" style="display:flex;align-items:center;gap:6px">레벨 업 효과음<input type="range" id="sfxv" min="0" max="100" value="${Math.round(S.sfxVol*100)}" style="flex:1"><span id="sfxvt" style="width:34px;text-align:right">${S.sfxVol>0?Math.round(S.sfxVol*100)+'%':'끔'}</span></label><button class="soft" data-sfxtest style="margin-top:6px">미리 듣기</button></div>
- ${DESK&&DESK.prefsGet?`<div class="card"><h3>프로그램</h3><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="pftray" ${prefs.tray?'checked':''}>닫으면 트레이로 숨기기</label><p class="mut" style="margin:2px 0 8px">창을 닫아도 꺼지지 않고 작업표시줄 오른쪽 아래(시계 옆)에 숨어서, 작업 타이머가 계속 돌아요.</p><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="pfauto" ${prefs.autostart?'checked':''}>윈도우 켤 때 자동 실행</label><p class="mut" style="margin:2px 0 0">컴퓨터를 켜면 트레이에 조용히 켜져요.</p></div>`:''}
- <div class="card"><h3>백업</h3><p class="mut" style="margin:0 0 8px">데이터는 이 브라우저에만 저장돼요. 복사해 두면 다른 컴퓨터로 옮길 수 있어요.</p><textarea id="bk" rows="3"></textarea><div class="acts2" style="margin-top:8px"><button data-copy style="background:color-mix(in srgb,var(--ink) 10%,transparent)">복사</button><button class="pill" data-restore>불러오기</button></div></div>
- <div class="card"><h3>초기화</h3><p class="mut" style="margin:0 0 8px">일정·할 일·가계부·작업·메모를 전부 비워요. 색 설정은 남아요.</p><button data-clear style="background:color-mix(in srgb,var(--ink) 10%,transparent)">전부 비우기</button></div></div>`},
+set(){const t=S.theme,FS=(title,body,cls='')=>`<fieldset class="gb ${cls}"><legend>${title}</legend>${body}</fieldset>`;
+ const TABS=[['look','꾸미기'],['me','내 정보'],['alert','알림·소리'],...(DESK&&DESK.prefsGet?[['prog','프로그램']]:[]),['data','데이터']];if(!TABS.some(x=>x[0]===setTab))setTab='look';
+ let body='';
+ if(setTab==='look')body=FS('색 팔레트',`<div class="presets">${PRESETS.map(([n,p],i)=>`<button class="preset" data-pre="${i}"><i>${['accent','side','panel','cell'].map(k=>`<b style="background:${p[k]}"></b>`).join('')}</i>${n}</button>`).join('')}</div><div class="pal">${[['accent','포인트 색'],['side','메뉴바·독'],['panel','창 배경'],['cell','달력 칸·카드'],['bg','바탕화면']].map(([k,l])=>`<label><input type="color" data-col="${k}" value="${t[k]}">${l}</label>`).join('')}</div><p class="mut" style="margin:8px 0 0">글자색은 고른 색에 맞춰 자동으로 바뀌어요.</p>`)+FS('일정 분류 색',`<div class="pal">${S.cats.map((c,i)=>`<label><input type="color" data-cat="${i}" value="${c.c}"><input value="${esc(c.n)}" data-catn="${i}" aria-label="분류 이름" style="min-height:38px"></label>`).join('')}</div>`)+FS('바탕 무늬',`<div class="patpick">${PATS.map(([k,l])=>{const[i,z]=patCss(k,S.theme.accent);return`<button class="${S.pat===k?'on':''}" data-pat="${k}" style='background-image:${i};background-size:${z}'>${l}</button>`}).join('')}</div><p class="mut" style="margin:6px 0 0">바탕화면에 깔려요. 색은 포인트 색을 따라가요.</p>`)
+  +`<div class="grid2">`+FS('배경 이미지',`<input type="file" id="bgf" accept="image/*" aria-label="배경 이미지"><label class="mut" style="display:flex;align-items:center;gap:6px;margin-top:8px">흐림<input type="range" id="blur" min="0" max="20" value="${S.blur||0}" style="flex:1"></label><button class="soft" data-bgclear style="margin-top:6px">배경 지우기</button>`)
+  +FS('폰트',`<input type="file" id="fontf" accept=".ttf,.otf,.woff,.woff2" aria-label="폰트 파일"><p class="mut" style="margin:6px 0">${fontName?'지금: '+esc(fontName):'지금: 기본 폰트'}</p><button class="soft" data-fontclear>기본 폰트로</button>`)+`</div>`;
+ if(setTab==='me')body=FS('프로필 사진',`<div style="display:flex;gap:12px;align-items:center"><div class="av" style="${S.avatar?`background-image:url(${S.avatar})`:''}"></div><div style="display:grid;gap:6px;flex:1"><input type="file" id="avf" accept="image/*" aria-label="프로필 사진"><button data-avclear style="background:color-mix(in srgb,var(--ink) 10%,transparent)">지우기</button></div></div><p class="mut" style="margin:8px 0 0">메뉴바 오른쪽 이름 옆과 플레이리스트에 보여요. 가운데를 정사각형으로 잘라요.</p>`)+FS('내 이름',`<input id="nm" value="${esc(S.name)}" placeholder="예: 닌자타비" maxlength="12" aria-label="내 이름"><p class="mut" style="margin:6px 0 0">메뉴바 오른쪽과 플레이리스트에 보여요.</p>`);
+ if(setTab==='alert')body=FS('일정 알림',DESK&&DESK.notify?`<label class="ck"><input type="checkbox" id="ntfon" ${S.ntfOn?'checked':''}>일정 알림 받기</label><p class="mut" style="margin:4px 0 0">시간이 있는 일정은 10분 전에, 마감 일정은 전날에 윈도우 알림으로 알려 줘요.</p>`:'<p class="mut" style="margin:0">일정 알림은 exe 프로그램에서만 돼요.</p>')
+  +FS('효과음',`<label class="mut" style="display:flex;align-items:center;gap:6px">레벨 업 · 목표 달성<input type="range" id="sfxv" min="0" max="100" value="${Math.round(S.sfxVol*100)}" style="flex:1"><span id="sfxvt" style="width:34px;text-align:right">${S.sfxVol>0?Math.round(S.sfxVol*100)+'%':'끔'}</span></label><button class="soft" data-sfxtest style="margin-top:6px">미리 듣기</button>`);
+ if(setTab==='prog')body=FS('창',`<label class="ck"><input type="checkbox" id="pftray" ${prefs.tray?'checked':''}>닫으면 트레이로 숨기기</label><p class="mut" style="margin:2px 0 10px 22px">✕를 눌러도 꺼지지 않고 시계 옆 트레이에 숨어서, 작업 타이머가 계속 돌아요.</p><label class="ck"><input type="checkbox" id="pfauto" ${prefs.autostart?'checked':''}>윈도우 켤 때 자동 실행</label><p class="mut" style="margin:2px 0 0 22px">컴퓨터를 켜면 트레이에 조용히 켜져요.</p>`)
+  +(DESK&&DESK.setRepo?FS('업데이트',`<div style="display:flex;gap:6px;align-items:center"><input id="uprepo" value="${esc(upInfo.repo)}" placeholder="사용자이름/notavirus" aria-label="GitHub 저장소"><button class="pill" data-upchk style="flex:none">저장하고 확인</button></div><div style="display:flex;justify-content:space-between;margin-top:6px"><span class="mut" id="upst">${esc(upMsg)}</span><span class="mut">지금 버전 v${esc(upInfo.v)}</span></div><p class="mut" style="margin:4px 0 0">켤 때마다 새 버전을 확인해서 저절로 바꿔요.</p>`):'');
+ if(setTab==='data')body=FS('백업',`<p class="mut" style="margin:0 0 8px">일정·할 일·가계부·메모·작업 기록을 파일 하나로 저장해 둬요. 다른 컴퓨터로 옮길 때도 써요. (스티커 그림·폰트는 빠져요)</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pill" data-bksave>백업 파일로 저장</button><label class="soft" style="display:inline-flex;align-items:center;padding:0 10px;cursor:pointer">백업 파일 불러오기<input type="file" id="bkf" accept=".json,application/json" hidden></label><button class="soft" data-bkcopy>글자로 복사·붙여넣기</button></div>`)
+  +FS('초기화',`<p class="mut" style="margin:0 0 8px">일정·할 일·가계부·작업·메모를 전부 지워요. 색·꾸미기 설정은 남아요. 되돌릴 수 없어요.</p><button class="soft danger-b" data-clear>전부 비우기</button>`,'danger');
+ return`<div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button class="tab ${setTab===k?'on':''}" role="tab" aria-selected="${setTab===k}" data-stab="${k}">${l}</button>`).join('')}</div><div class="tabp">${body}</div>`},
 search(q){q=q.toLowerCase();const h=s=>String(s||'').toLowerCase().includes(q);
  const r=[...S.events.filter(e=>h(e.title)).map(e=>['일정',e.title,fmtD(e.date),'cal',e.date]),...S.todos.filter(t=>h(t.text)).map(t=>['할 일',t.text,t.due?fmtD(t.due):'','todo']),...S.tasks.filter(t=>h(t.title)).map(t=>['작업',t.title,ST[t.st],'task']),...S.yt.filter(x=>h(x.title)).map(x=>['음악',x.title,'','music']),...S.memos.filter(m=>h(m.title)||h(m.body)).map(m=>['메모',m.title||'제목 없음','','memo',m.id])];
  return`<h3 style="margin:2px 0 10px">"${esc(q)}" 검색 결과 ${r.length}개</h3><div class="card">${r.map(x=>`<button class="row" style="width:100%;text-align:left;border-radius:0" data-go="${x[3]}" data-arg="${esc(x[4]||'')}"><span class="mut" style="width:44px">${x[0]}</span><span class="grow">${esc(x[1])}</span><span class="mut">${esc(x[2])}</span></button>`).join('')||'<div class="empty">찾는 게 없어요</div>'}</div>`}
@@ -624,8 +634,7 @@ function render(){chrome();summary();const q=$('#q').value.trim(),fk=frontK();
   el.classList.toggle('min',!!w.min);el.classList.toggle('max',!!w.max);el.classList.toggle('front',k===fk);
   Object.assign(el.style,{left:w.x+'px',top:w.y+'px',width:w.w+'px',height:w.h+'px',zIndex:w.z||1});
   el.querySelector('.ttl').textContent=k==='cal'?`일정.exe — ${anchor.getFullYear()}년 ${anchor.getMonth()+1}월`:ALBL[k]+'.exe';
-  const b=el.querySelector('.wbody'),st=b.scrollTop;b.innerHTML=k==='search'?V.search(q):V[k]();b.scrollTop=st;
-  if(k==='set')$('#bk').value=JSON.stringify({...S,bg:''})}}
+  const b=el.querySelector('.wbody'),st=b.scrollTop;b.innerHTML=k==='search'?V.search(q):V[k]();b.scrollTop=st;}}
 {let dr=null;
  $('#desk').addEventListener('pointerdown',e=>{const el=e.target.closest('.win');if(!el)return;const k=el.dataset.w;if(!el.classList.contains('front'))focusWin(k);
   const tb=e.target.closest('.tbar');if(!tb||e.target.closest('button')||mobile()||el.classList.contains('max'))return;e.preventDefault();
@@ -697,6 +706,10 @@ dbDo('st','readonly',s=>s.getAll()).then(v=>{lib=(v||[]).map(x=>({...x,url:URL.c
   else{k.r=Math.round(drag.r+(Math.atan2(e.clientY-drag.cy,e.clientX-drag.cx)-drag.a0)*180/Math.PI);el.style.transform=`translate(-50%,-50%) rotate(${k.r}deg)`}});
  const end=()=>{if(drag){drag=null;save()}};$('#stk').addEventListener('pointerup',end);$('#stk').addEventListener('pointercancel',end);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&deco&&!document.querySelector('.modal'))toggleDeco()})}
+function restoreBk(txt){let n;try{n=JSON.parse(txt);if(!n||!Array.isArray(n.events))throw 0}catch(_){toast('백업 파일 모양이 맞지 않아요');return}
+ confirmBox('지금 기록을 이 백업으로 바꿀까요? 지금 기록은 사라져요.',()=>{S={...D,...n,bg:S.bg};save();theme();render();toast('불러왔어요')})}
+function openBkText(){modal(`<h2 style="font-size:17px">글자로 복사·붙여넣기</h2><p class="mut" style="margin:0">아래 글자를 복사해 두었다가, 다른 곳의 같은 칸에 붙여 넣고 [불러오기]를 누르면 옮겨져요.</p><textarea id="bkt" rows="6" style="font-size:12px"></textarea><div class="acts2"><button class="soft" id="bkc">복사</button><button class="soft" data-x>닫기</button><button class="pill" id="bkr">불러오기</button></div>`,(m,c)=>{const ta=m.querySelector('#bkt');ta.value=JSON.stringify({...S,bg:''});
+ m.querySelector('#bkc').onclick=()=>{navigator.clipboard?.writeText(ta.value).then(()=>toast('복사했어요'),()=>{ta.select();toast('Ctrl+C로 복사해 주세요')})};m.querySelector('#bkr').onclick=()=>{c();restoreBk(ta.value)}})}
 function modal(html,mount){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="box" role="dialog" aria-modal="true">${html}</div>`;document.body.append(m);
  const close=()=>m.remove();m.addEventListener('click',e=>{if(e.target===m||e.target.dataset.x!==undefined)close()});m.addEventListener('keydown',e=>{if(e.key==='Escape')close()});mount(m,close);m.querySelector('input,button')?.focus()}
 function confirmBox(msg,yes){modal(`<h2 style="font-size:19px">${esc(msg)}</h2><div class="acts2"><button class="soft" data-x>취소</button><button class="pill" id="ok">확인</button></div>`,(m,c)=>m.querySelector('#ok').onclick=()=>{yes();c()})}
@@ -724,10 +737,18 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-day
  if(d.skx!==undefined){S.stickers=S.stickers.filter(k=>k.id!==t.closest('.sk').dataset.sk);save();renderStk();return}
  if(d.skb!==undefined){const k=S.stickers.find(x=>x.id===t.closest('.sk').dataset.sk);k.bd=!k.bd;save();renderStk();return}
  if(d.open){const k=d.open,w=S.win[k];if(w&&w.open&&!w.min&&frontK()===k&&t.classList.contains('dk')){w.min=1;save();render()}else openWin(k);return}
- if(d.yadd!==undefined){modal(`<h2 style="font-size:17px">플레이리스트에 추가</h2><label>유튜브 링크 (여러 개는 줄바꿈이나 띄어쓰기로)<textarea id="yl" rows="3" placeholder="https://youtu.be/..."></textarea></label><label>곡 제목 (선택)<input id="ytt" maxlength="60"></label><div class="acts2"><button class="soft" data-x>취소</button><button class="pill" id="ok">추가</button></div>`,(m,c)=>{m.querySelector('#ok').onclick=()=>{if(addYt(m.querySelector('#yl').value,m.querySelector('#ytt').value.trim()))c()}});return}
+ if(d.yadd!==undefined){modal(`<h2 style="font-size:17px">플레이리스트에 추가</h2><label>유튜브 링크 (여러 개는 줄바꿈이나 띄어쓰기로)<textarea id="yl" rows="3" placeholder="https://youtu.be/..."></textarea></label><label>곡 제목 <span class="mut" id="ytst" style="font-weight:400">링크를 넣으면 유튜브 제목이 저절로 들어가요</span><input id="ytt" maxlength="80"></label><div class="acts2"><button class="soft" data-x>취소</button><button class="pill" id="ok">추가</button></div>`,(m,c)=>{const yl=m.querySelector('#yl'),tt=m.querySelector('#ytt'),st=m.querySelector('#ytst');let auto=true,last='',tm;
+ tt.addEventListener('input',()=>{auto=!tt.value.trim();st.textContent=auto?'링크를 넣으면 유튜브 제목이 저절로 들어가요':'직접 쓴 제목으로 들어가요'});
+ const look=()=>{const ps=yl.value.split(/\s+/).map(ytParse).filter(Boolean);if(!auto)return;if(ps.length!==1){if(ps.length>1){tt.value='';st.textContent='여러 곡은 각각 유튜브 제목으로 들어가요'}return}const u=ytUrl(ps[0]);if(u===last)return;last=u;st.textContent='제목 불러오는 중…';
+  ytTitle(ps[0]).then(t=>{if(!auto||u!==last)return;if(t){tt.value=t;st.textContent='유튜브 제목을 가져왔어요 · 고쳐 써도 돼요'}else st.textContent='제목을 못 가져왔어요 · 직접 써 주세요'})};
+ yl.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(look,250)});
+ m.querySelector('#ok').onclick=()=>{const v=tt.value.trim(),ps=yl.value.split(/\s+/).map(ytParse).filter(Boolean);if(addYt(yl.value,ps.length>1&&auto?'':v))c()}});return}
  if(d.yren!==undefined){const L=S.ytLists[S.ytCur];modal(`<h2 style="font-size:17px">프리셋 이름</h2><input id="rn" value="${esc(L.name)}" maxlength="20"><div class="acts2"><button class="soft" data-x>취소</button><button class="pill" id="ok">저장</button></div>`,(m,c)=>{const ok=()=>{L.name=m.querySelector('#rn').value.trim()||L.name;save();c();render()};m.querySelector('#ok').onclick=ok;m.addEventListener('keydown',e=>{if(e.key==='Enter')ok()})});return}
  if(d.ydelp!==undefined){confirmBox(`'${S.ytLists[S.ytCur].name}' 프리셋을 지울까요? 안에 든 곡도 같이 지워져요.`,()=>{S.ytLists.splice(S.ytCur,1);S.ytCur=0;S.yt=S.ytLists[0].items;ySel=0;save();render()});return}
  if(d.ylogin!==undefined){if(ytLogged)confirmBox('유튜브에서 로그아웃할까요?',()=>DESK.ytLogout());else{modal(`<h2 style="font-size:17px">유튜브 로그인</h2><p style="margin:0;font-size:14px">새 창에서 구글 계정으로 로그인해 주세요. 로그인이 끝나면 창이 저절로 닫혀요.</p><p class="mut" style="margin:0">유튜브 프리미엄 계정이면 플레이리스트에서 광고가 안 나와요. 로그인은 이 프로그램 안에만 기억돼요.</p><div class="acts2"><button class="soft" data-x>취소</button><button class="pill" id="ok">로그인 창 열기</button></div>`,(m,c)=>{m.querySelector('#ok').onclick=()=>{DESK.ytLogin();c()}})}return}
+ if(d.stab){setTab=d.stab;render();return}
+ if(d.bksave!==undefined){if(!DESK){toast('이 버전에서는 파일 저장이 막혀 있어서 글자로 복사해 주세요');openBkText();return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...S,bg:''})],{type:'application/json'}));a.download=`정말바이러스아닙니다-백업-${TK}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);return}
+ if(d.bkcopy!==undefined){openBkText();return}
  if(d.sfxtest!==undefined){if(S.sfxVol>0)sfx();else toast('효과음이 꺼져 있어요');return}
  if(d.mini!==undefined){DESK.mini('toggle');return}
  if(d.yplay!==undefined){if(ytS.i===ySel&&ytS.i>=0){DESK.ytCmd('toggle');ytS.playing=!ytS.playing;render()}else ytPlayIdx(ySel);return}
@@ -769,8 +790,6 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-day
  else if(d.pre){S.theme={...PRESETS[+d.pre][1]};save();theme();render();toast(PRESETS[+d.pre][0]+' 색으로 바꿨어요')}
  else if(d.fontclear!==undefined){[...document.fonts].forEach(f=>{if(f.family.replace(/"/g,'')==='UserFont')document.fonts.delete(f)});fontName='';dbDo('f','readwrite',s=>s.delete('font'));render();toast('기본 폰트로 돌렸어요')}
  else if(d.bgclear!==undefined){S.bg='';save();bg();toast('배경을 지웠어요')}
- else if(d.copy!==undefined){navigator.clipboard?.writeText($('#bk').value).then(()=>toast('복사했어요'),()=>{$('#bk').select();toast('Ctrl+C로 복사해 주세요')})}
- else if(d.restore!==undefined){try{const n=JSON.parse($('#bk').value);if(!n.events)throw 0;S={...D,...n,bg:S.bg};save();theme();render();toast('불러왔어요')}catch(_){toast('형식이 맞지 않아요')}}
  else if(d.clear!==undefined)confirmBox('모든 기록을 지울까요?',()=>{Object.assign(S,{sample:false,events:[],todos:[],tasks:[],money:[],memos:[],rchk:{},stamps:{}});save();render();toast('깨끗해졌어요')});
  else if(d.go){$('#q').value='';if(d.go==='cal'&&d.arg)anchor=parse(d.arg);if(d.go==='memo')memoId=d.arg;openWin(d.go)}
 });
@@ -781,6 +800,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='stf'&&t.files.length){const fs=[...t.files];toast('올리는 중...');(async()=>{for(const f of fs)await importSticker(f);renderTray();toast(fs.length+'개 올렸어요. 눌러서 붙여 보세요')})()}
  if(t.id==='ypre'){save();if(t.value==='new'){S.ytLists.push({name:'프리셋 '+(S.ytLists.length+1),items:[]});S.ytCur=S.ytLists.length-1}else S.ytCur=+t.value;S.yt=S.ytLists[S.ytCur].items;ySel=0;save();render()}
  if(t.id==='wauto'){S.work.auto=t.checked;if(!t.checked&&S.work.run)S.work.run.auto=0;save();render()}
+ if(t.id==='bkf'&&t.files[0]){t.files[0].text().then(txt=>restoreBk(txt)).catch(()=>toast('파일을 읽지 못했어요'));t.value=''}
  if(t.id==='pftray'||t.id==='pfauto'){DESK.prefsSet(t.id==='pftray'?'tray':'autostart',t.checked).then(p=>{if(p)prefs=p;toast(t.checked?'켰어요':'껐어요')})}
  if(t.id==='ntfon'){S.ntfOn=t.checked;save()}
  if(t.id==='wgoal'){S.work.goal=+t.value||0;save();render()}
