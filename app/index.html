@@ -651,6 +651,10 @@ function gachaGo(){const p=S.pet;if(gachaBusy)return;if(p.tickets<1){toast('뽑�
 let petTab='me';
 
 /* ===== achievements ===== */
+const FLG=k=>{if(!S.flags||typeof S.flags!=='object')S.flags={};if(!S.flags[k]){S.flags[k]=1;save();setTimeout(achCheck,300)}};
+let djSkip={n:0,t:0};function djTap(){const n=Date.now();djSkip.n=n-djSkip.t<6000?djSkip.n+1:1;djSkip.t=n;if(djSkip.n>=10)FLG('dj')}
+const logDay=k=>Object.values(S.work.log[k]||{}).reduce((a,b)=>a+b,0);
+function workStreakMax(min){const ks=Object.keys(S.work.log).filter(k=>logDay(k)>=min).sort();let best=0,run=0,prev=null;ks.forEach(k=>{run=prev&&key(add(parse(prev),1))===k?run+1:1;best=Math.max(best,run);prev=k});return best}
 const rStreakMax=()=>{const ks=Object.keys(S.stamps).sort();let best=0,run=0,prev=null;ks.forEach(k=>{run=prev&&key(add(parse(prev),1))===k?run+1:1;best=Math.max(best,run);prev=k});return best};
 const dayMax=()=>Math.max(0,...Object.values(S.work.log).map(l=>Object.values(l).reduce((a,b)=>a+b,0)));
 const ACH=[
@@ -686,7 +690,23 @@ const ACH=[
 ['epic','반짝반짝','에픽 이상 알 뽑기',()=>Object.keys(S.pet.seen).some(k=>'eul'.includes(PD.kind[k][1]))],
 ['legend','전설의 시작','레전더리 알 뽑기',()=>Object.keys(S.pet.seen).some(k=>PD.kind[k][1]==='l'),1],
 ['help','정말 바이러스 아님','도움말을 열어 보기',()=>!!S.helpSeen,1],
-['click50','쓰담쓰담','고양이를 50번 쓰다듬기',()=>(S.pet.pat||0)>=50,1]];
+['click50','쓰담쓰담','고양이를 50번 쓰다듬기',()=>(S.pet.pat||0)>=50,1],
+['virus','정말 바이러스였어?!','고양이 이름을 바이러스로 짓기',()=>[S.pet.cur&&S.pet.cur.name,...S.pet.book.map(b=>b.name)].some(n=>n&&n.replace(/\s/g,'')==='바이러스'),1],
+['bootskip','바이러스 검사 생략','부팅 화면 10번 건너뛰기',()=>(S.flags?.bootN||0)>=10,1],
+['dj','DJ 변덕','다음 곡을 연속 10번 넘기기',()=>!!S.flags?.dj,1],
+['pat999','쓰담 중독','고양이를 999번 쓰다듬기',()=>(S.pet.pat||0)>=999,1],
+['cinder','신데렐라','자정 정각에 작업 타이머 켜기',()=>!!S.flags?.cinder,1],
+['newyear','새해 첫 작업','1월 1일에 작업하기',()=>Object.keys(S.work.log).some(k=>k.endsWith('-01-01')&&logDay(k)>=60),1],
+['xmas','메리 작업마스','크리스마스에 작업하기',()=>Object.keys(S.work.log).some(k=>k.endsWith('-12-25')&&logDay(k)>=60),1],
+['dday','D-DAY','디데이 쪽지 당일에 프로그램 켜기',()=>!!S.flags?.dday,1],
+['streak30','한 달 개근 작업러','30일 연속 하루 1시간 이상 작업하기',()=>workStreakMax(3600)>=30,1],
+['iron','철인','하루에 12시간 작업하기',()=>dayMax()>=43200,1],
+['weekend','주말 반납','토요일·일요일 둘 다 4시간 이상 작업하기',()=>Object.keys(S.work.log).some(k=>parse(k).getDay()===6&&logDay(k)>=14400&&logDay(key(add(parse(k),1)))>=14400),1],
+['dexall','완벽한 도감','고양이 18종 전부 모으기',()=>GACHA.every(g=>S.pet.seen[g[0]]),1],
+['fashion','패션 왕','옷장 아이템 전부 사기',()=>Object.keys(ITEMS).filter(k=>k!=='crown').every(k=>S.pet.closet.includes(k)),1],
+['popular','인기쟁이','친구한테 응원 10번 받기',()=>(FA.recv||0)>=10,1],
+['top1','1등','친구 2명 이상일 때 주간 순위 1등',()=>!!S.flags?.top1,1],
+['goldgrad','금수저 독립','황금 고양이를 독립시키기',()=>S.pet.book.some(b=>b.kind==='gold'),1]];
 const ACHV=()=>ACH.filter(a=>a[0]!=='poke10'||CHEER_ON);
 function achCheck(){if(!S.ach)S.ach={};const first=!S.achInit,got=[];
  ACHV().forEach(([id,t,,f])=>{if(S.ach[id])return;let ok=false;try{ok=f()}catch(_){}if(ok){S.ach[id]=TK;got.push(t)}});
@@ -706,7 +726,7 @@ function grassHtml(){const w=S.work,end=new Date(T),start=add(end,-(52*7+((end.g
 /* ===== D-day notes ===== */
 const DDC=['#fff3a8','#ffd1dc','#cfe8ff','#d4f5d0','#e6d6ff'];
 function ddLabel(d){const n=Math.round((parse(d)-T)/864e5);return n===0?'D-DAY':n>0?'D-'+n:'D+'+(-n)}
-function ddRender(){let L=document.getElementById('ddl');if(!L){L=document.createElement('div');L.id='ddl';$('#desk').append(L);ddBind(L)}
+function ddRender(){if((S.dday||[]).some(n=>n.d===TK))FLG('dday');let L=document.getElementById('ddl');if(!L){L=document.createElement('div');L.id='ddl';$('#desk').append(L);ddBind(L)}
  L.innerHTML=(S.dday||[]).map(n=>`<div class="ddn" data-ddn="${n.id}" style="left:${n.x}%;top:${n.y}%;--c:${DDC.includes(n.c)?n.c:DDC[0]}"><button class="ddx" data-ddx="${n.id}" aria-label="떼기">✕</button><div class="ddt">${esc(n.t)}</div><div class="ddd">${ddLabel(n.d)}</div><div class="dds">${fmtD(n.d)}</div></div>`).join('')}
 function ddBind(L){let d=null;
  L.addEventListener('pointerdown',e=>{const n=e.target.closest('.ddn');if(!n||e.target.closest('button'))return;const r=$('#desk').getBoundingClientRect();d={el:n,id:n.dataset.ddn,sx:e.clientX,sy:e.clientY,x:n.offsetLeft,y:n.offsetTop,W:r.width,H:r.height,mv:false};n.setPointerCapture(e.pointerId)});
@@ -725,7 +745,7 @@ function bootShow(){if(S.boot===false||location.hash==='#mini')return;const b=do
  b.innerHTML=`<div class="bootin"><div class="bootlogo">${$('#logoB')?$('#logoB').innerHTML:''}</div><div class="bootnm">정말바이러스아닙니다<sup>98</sup></div><div class="bootbar"><i></i></div><div class="bootmsg">시작하는 중…</div><div class="bootskip">눌러서 건너뛰기</div></div>`;document.body.append(b);
  const msgs=['바이러스 아님을 확인하는 중…','정말로 바이러스 아님…','고양이 깨우는 중…','일정 꺼내는 중…','스티커 붙이는 중…','준비 완료!'];let i=0;
  const step=setInterval(()=>{i++;if(i<msgs.length)b.querySelector('.bootmsg').textContent=msgs[i]},380);
- const done=()=>{clearInterval(step);b.classList.add('out');setTimeout(()=>b.remove(),350)};b.onclick=done;setTimeout(done,2500)}
+ const done=()=>{clearInterval(step);b.classList.add('out');setTimeout(()=>b.remove(),350)};b.onclick=()=>{if(!S.flags)S.flags={};S.flags.bootN=(S.flags.bootN||0)+1;save();done()};setTimeout(done,2500)}
 
 /* friends (Supabase) */
 const SB='https://fmcxtsxcedtmpjkjkvdb.supabase.co',SBK='sb_publishable_ODJ3-IJ5oPSD9EfAe9gNzg_vP-X-lM6',FK='notavirus-friend-v1';
@@ -750,7 +770,7 @@ function avThumb(){const src=S.avatar||'';if(src===avC.src)return Promise.resolv
 async function frPush(){const m=frMine();if(!noAv)m.av=(await avThumb())||null;if(!noPet){const c=S.pet.cur;Object.assign(m,{pet_kind:c?c.kind:null,pet_stage:c?Math.max(0,petStage()):null,pet_name:c?(c.name||'').slice(0,8):null,pet_wear:c?JSON.stringify(c.wear||{}):null})}for(let i=0;i<4;i++){if(!FA.code){FA.code=frNewCode();faSave()}
  try{await sbFetch('/rest/v1/profiles?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:FA.uid,code:FA.code,...m,updated_at:new Date().toISOString()})});FR.pushAt=Date.now();FR.lastSig=JSON.stringify([m.working,m.lv,m.name,m.goal_sec,m.team_goal_h,m.rank_on,(S.avatar||'').length,S.pet.cur&&[S.pet.cur.kind,petStage(),S.pet.cur.name,S.pet.cur.wear]]);return}
  catch(e){if(e.status===409&&/code/.test(JSON.stringify(e.body||''))){FA.code='';continue}if(!noAv&&/\bav\b/.test(JSON.stringify(e.body||'')+e.message)){noAv=true;delete m.av;continue}if(!noPet&&/pet_/.test(JSON.stringify(e.body||'')+e.message)){noPet=true;for(const k of['pet_kind','pet_stage','pet_name','pet_wear'])delete m[k];continue}throw e}}}
-async function frPull(){const q='/rest/v1/profiles?select=id,code,name,lv,reb,day,today_sec,week,week_sec,goal_sec,team_goal_h,working,rank_on,updated_at';let l;for(let i=0;i<3;i++){try{l=await sbFetch(q+(noAv?'':',av')+(noPet?'':',pet_kind,pet_stage,pet_name,pet_wear'));break}catch(e){const t=JSON.stringify(e.body||'')+e.message;if(!noPet&&/pet_/.test(t)){noPet=true;continue}if(!noAv&&/\bav\b/.test(t)){noAv=true;continue}throw e}}FR.list=Array.isArray(l)?l:[];FR.pullAt=Date.now();frStartCheck();frPokes()}
+async function frPull(){const q='/rest/v1/profiles?select=id,code,name,lv,reb,day,today_sec,week,week_sec,goal_sec,team_goal_h,working,rank_on,updated_at';let l;for(let i=0;i<3;i++){try{l=await sbFetch(q+(noAv?'':',av')+(noPet?'':',pet_kind,pet_stage,pet_name,pet_wear'));break}catch(e){const t=JSON.stringify(e.body||'')+e.message;if(!noPet&&/pet_/.test(t)){noPet=true;continue}if(!noAv&&/\bav\b/.test(t)){noAv=true;continue}throw e}}FR.list=Array.isArray(l)?l:[];FR.pullAt=Date.now();frStartCheck();frPokes();{const wk=weekKey(T),me=frMine().week_sec,fr=FR.list.filter(p=>p.id!==FA.uid);if(fr.length>=2&&me>0&&fr.every(p=>(p.week===wk?p.week_sec:0)<me))FLG('top1')}}
 async function frSync(force){if(!FA.on||FR.busy)return;FR.busy=true;const was=FR.err;
  try{await sbAuth();const m=frMine(),sig=JSON.stringify([m.working,m.lv,m.name,m.goal_sec,m.team_goal_h,m.rank_on,(S.avatar||'').length,S.pet.cur&&[S.pet.cur.kind,petStage(),S.pet.cur.name,S.pet.cur.wear]]);if(force||sig!==FR.lastSig||Date.now()-FR.pushAt>60000)await frPush();if(force||S.win.friend?.open||Date.now()-FR.pullAt>60000)await frPull();FR.err=''}
  catch(e){FR.err=e.status===401||e.status===400&&/refresh/i.test(e.message)?'로그인이 풀렸어요. 아래에서 다시 연결해 주세요':'서버에 연결하지 못했어요 ('+e.message+')';if(e.status===401||e.status===400){FA.at='';faSave()}}
@@ -775,7 +795,7 @@ function frStartCheck(){const now={};FR.list.forEach(p=>{if(p.id!==FA.uid)now[p.
   const nm=p.name||'친구';if(DESK&&DESK.notify)DESK.notify(`${nm}님이 작업을 시작했어요 🔥`,'같이 작업할래요?');else toast(`${nm}님이 작업을 시작했어요 🔥`)});frPrevOn=now}
 async function frPokes(){if(noPoke||!FA.on||!FA.uid)return;if(document.getElementById('boot')){setTimeout(frPokes,3000);return}let l;try{l=await sbFetch('/rest/v1/pokes?select=id,from_id,kind&to_id=eq.'+FA.uid+'&order=id.asc&limit=20')}catch(e){if(e.status===404||/pokes/.test(e.message))noPoke=true;return}
  if(!Array.isArray(l)||!l.length)return;try{await sbFetch('/rest/v1/pokes?id=in.('+l.map(x=>+x.id).join(',')+')',{method:'DELETE'})}catch(_){}
- const by={};l.forEach(x=>{const k=x.from_id+'|'+x.kind;by[k]=(by[k]||0)+1});
+ FA.recv=(FA.recv||0)+l.length;faSave();setTimeout(achCheck,500);const by={};l.forEach(x=>{const k=x.from_id+'|'+x.kind;by[k]=(by[k]||0)+1});
  Object.entries(by).forEach(([k,n],i)=>{const[fid,kind]=k.split('|'),p=FR.list.find(x=>x.id===fid),nm=p?p.name||'친구':'친구',P=PK[kind]||PK.cheer;
   setTimeout(()=>{pokeShow(nm,P,n);if(DESK&&DESK.notify)DESK.notify(`${P[0]} ${nm}님이 ${P[2]}`,n>1?`${n}번이나!`:'')},i*1500)})}
 function pokeShow(nm,P,n){const d=document.createElement('div');d.className='lvup poke';d.innerHTML=`<div class="tbar"><span class="ttl">${esc(P[1])}.exe</span></div><div class="pkrow"><span class="pkic">${P[0]}</span><span class="pktx"><b>${esc(nm)}</b>님이 ${esc(P[2])}${n>1?` <span class="mut">(${n}번)</span>`:''}</span></div><div class="pkok"><button class="soft">확인</button></div>`;d.onclick=()=>d.remove();document.body.append(d);setTimeout(()=>d.remove(),4500)}
@@ -817,7 +837,7 @@ const SFX_G={roll:'data:audio/wav;base64,UklGRna4AABXQVZFZm10IBAAAAABAAEAIlYAAES
 function sfx(src){if(!(S.sfxVol>0))return;try{const a=new Audio(src||SFX_LV);a.volume=Math.min(1,S.sfxVol);a.play().catch(()=>{})}catch(e){}}
 const todaySec=()=>Object.values(S.work.log[key(new Date())]||{}).reduce((a,b)=>a+b,0);
 function celebrate(big,msg,snd){sfx(snd);const d=document.createElement('div');d.className='lvup';d.innerHTML=`<div class="tbar"><span class="ttl">축하합니다.exe</span></div><b>${esc(big)}</b><p>${esc(msg)}</p>`;document.body.append(d);setTimeout(()=>d.remove(),2900)}
-function wtStart(){const w=S.work;if(!w.progs.find(p=>p.id===w.sel)){toast('프로그램을 먼저 골라 주세요');return}const now=Date.now();w.run={prog:w.sel,start:now,last:now};save();render()}
+function wtStart(){const w=S.work;if(!w.progs.find(p=>p.id===w.sel)){toast('프로그램을 먼저 골라 주세요');return}const now=Date.now();w.run={prog:w.sel,start:now,last:now};{const q=new Date();if(q.getHours()===0&&q.getMinutes()===0)FLG('cinder')}save();render()}
 function wtStop(){wtCommit();S.work.run=null;save();render()}
 let actNow={proc:'',title:''};
 const YTIN=!!(DESK&&DESK.ytPlay);let ytLogged=null;
@@ -852,7 +872,7 @@ function ntfTick(){if(!(DESK&&DESK.notify&&S.ntfOn))return;const now=new Date(),
 let miniOpen=false;
 function miniPush(){if(!(DESK&&DESK.miniState&&miniOpen))return;const r=S.work.run,{lv,reb}=lvOf(S.work.total+wtLive()),t=S.yt[ytS.i>=0?ytS.i:ySel];
  DESK.miniState({lv,reb,run:!!r,clock:r?hms((Date.now()-r.start)/1000):hms(todaySec()+wtLive()),prog:r?pName(r.prog):'오늘 합계',goal:S.work.goal,today:todaySec()+wtLive(),song:t?t.title:'',playing:!!ytS.playing,yt:YTIN,badge:lvBadge(lv,reb),pet:S.pet&&S.pet.cur&&S.pet.on?catSvg(S.pet.cur.kind,petStage(),petMood(),S.pet.cur.wear,2.2):'',petName:S.pet&&S.pet.cur?S.pet.cur.name||'':'',av:S.avatar||''})}
-if(DESK&&DESK.onMiniCmd)DESK.onMiniCmd(c=>{if(c==='timer'){S.work.run?wtStop():wtStart()}else if(c==='play'&&YTIN){if(ytS.i>=0){DESK.ytCmd('toggle');ytS.playing=!ytS.playing;render()}else if(S.yt.length)ytPlayIdx(ySel)}else if((c==='next'||c==='prev')&&YTIN&&S.yt.length){ySel=(ySel+(c==='next'?1:-1)+S.yt.length)%S.yt.length;ytPlayIdx(ySel)}miniPush()});
+if(DESK&&DESK.onMiniCmd)DESK.onMiniCmd(c=>{if(c==='timer'){S.work.run?wtStop():wtStart()}else if(c==='play'&&YTIN){if(ytS.i>=0){DESK.ytCmd('toggle');ytS.playing=!ytS.playing;render()}else if(S.yt.length)ytPlayIdx(ySel)}else if((c==='next'||c==='prev')&&YTIN&&S.yt.length){if(c==='next')djTap();ySel=(ySel+(c==='next'?1:-1)+S.yt.length)%S.yt.length;ytPlayIdx(ySel)}miniPush()});
 if(DESK&&DESK.onMiniOpen)DESK.onMiniOpen(v=>{miniOpen=v;const b=$('#miniBtn');if(b)b.textContent=v?'미니 모드 닫기':'미니 모드';miniPush()});
 function wtTick(){miniPush();const r=S.work.run,{lv,reb}=lvOf(S.work.total+wtLive());const mb=$('#mbT');if(mb){if(!mb._t){mb.innerHTML='<span class="mbt"></span><span class="mbb"></span>';mb._t=mb.firstChild;mb._b=mb.lastChild}mb._t.textContent=r?'● '+hms((Date.now()-r.start)/1000):'';const h=lvBadge(lv,reb);if(mb._h!==h){mb._h=h;mb._b.innerHTML=h}}
  if(!r)return;const c=document.getElementById('wt-clock');if(c)c.innerHTML=dotClock(hms((Date.now()-r.start)/1000),30);const t=document.getElementById('wt-today');if(t)t.textContent=hms(Object.values(S.work.log[TK]||{}).reduce((a,b)=>a+b,0)+wtLive());
@@ -1188,7 +1208,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-day
  else if(d.rtoday!==undefined){rDate=new Date(T);render()}
  else if(d.rx){S.routines=S.routines.filter(r=>r.id!==d.rx);rSync(TK,false);save();render()}
  else if(d.yi){ySel=+d.yi;if(YTIN)ytPlayIdx(ySel);else render()}
- else if(d.ysel){if(S.yt.length){ySel=(ySel+ +d.ysel+S.yt.length)%S.yt.length;if(YTIN&&ytS.i>=0)ytPlayIdx(ySel);else render()}}
+ else if(d.ysel){if(+d.ysel===1)djTap();if(S.yt.length){ySel=(ySel+ +d.ysel+S.yt.length)%S.yt.length;if(YTIN&&ytS.i>=0)ytPlayIdx(ySel);else render()}}
  else if(d.yr){const x=S.yt.find(y=>y.id===d.yr);modal(`<h2 style="font-size:19px">곡 제목 고치기</h2><input id="rn" value="${esc(x.title)}"><div class="acts2"><button class="soft" data-x>취소</button><button class="pill" id="ok">저장</button></div>`,(m,c)=>{const ok=()=>{x.title=m.querySelector('#rn').value.trim()||x.title;save();c();render()};m.querySelector('#ok').onclick=ok;m.addEventListener('keydown',e=>{if(e.key==='Enter')ok()})})}
  else if(d.ym){const i=S.yt.findIndex(x=>x.id===d.ym),j=i+ +d.d;if(j>=0&&j<S.yt.length){[S.yt[i],S.yt[j]]=[S.yt[j],S.yt[i]];if(ySel===i)ySel=j;else if(ySel===j)ySel=i;save();render()}}
  else if(d.yx){S.yt=S.yt.filter(x=>x.id!==d.yx);save();render()}
