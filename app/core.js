@@ -111,7 +111,7 @@ function toggleMini(force) {
   if (!open) { if (mini && !mini.isDestroyed()) mini.close(); return; }
   if (mini && !mini.isDestroyed()) { mini.show(); return; }
   const p = readPrefs();
-  mini = new BrowserWindow({ width: 300, height: 138, x: p.miniX, y: p.miniY, frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true,
+  mini = new BrowserWindow({ width: 300, height: 140, x: p.miniX, y: p.miniY, frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true,
     maximizable: false, minimizable: false, backgroundColor: '#dde6f2', title: '미니 모드', icon: path.join(ctx.bundledDir, 'icon.png'),
     webPreferences: { preload: path.join(ctx.dir, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   mini.setAlwaysOnTop(true, 'floating');
