@@ -5,31 +5,43 @@ permissions:
   contents: write
 jobs:
   mac:
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm install
-      - run: npx electron-builder --mac dir --universal --publish never
+      - name: 맥 앱 만들기 (애플 실리콘 · 인텔)
+        run: |
+          npx electron-builder --mac dir --arm64 --publish never
+          npx electron-builder --mac dir --x64 --publish never
+          ls -la dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - name: 앱에 서명(무료 ad-hoc) 하고 dmg 만들기
+      - name: 무료 서명 도구 받기 (rcodesign)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          APP=$(ls -d dist/mac-universal/*.app | head -1)
-          echo "app: $APP"
-          xattr -cr "$APP"
-          codesign --force --deep --sign - "$APP"
-          codesign --verify --deep --verbose=2 "$APP"
-          mkdir -p dmgroot
-          cp -R "$APP" dmgroot/
-          ln -s /Applications dmgroot/Applications
-          hdiutil create -volname "정말바이러스아닙니다" -srcfolder dmgroot -ov -format UDZO dist/NotAVirus-mac.dmg
-          ls -la dist
+          TAG=$(gh release list --repo indygreg/apple-platform-rs --limit 60 --json tagName -q '.[].tagName' | grep '^apple-codesign/' | head -1)
+          echo "tag: $TAG"
+          gh release download "$TAG" --repo indygreg/apple-platform-rs --pattern '*x86_64-unknown-linux-musl.tar.gz' --dir rc
+          tar -xzf rc/*.tar.gz -C rc
+          RC=$(find rc -type f -name rcodesign | head -1); chmod +x "$RC"; echo "RC=$PWD/$RC" >> $GITHUB_ENV
+      - name: 서명하고 zip 만들기
+        run: |
+          mkdir -p out
+          for d in dist/mac-arm64 dist/mac; do
+            [ -d "$d" ] || continue
+            APP=$(ls -d "$d"/*.app | head -1)
+            "$RC" sign "$APP"
+            if [ "$d" = "dist/mac-arm64" ]; then N=NotAVirus-mac-AppleSilicon.zip; else N=NotAVirus-mac-Intel.zip; fi
+            (cd "$d" && zip -qry "../../out/$N" "$(basename "$APP")")
+          done
+          ls -la out
       - name: 릴리스에 올리기
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(node -p "require('./package.json').version")
-          gh release upload "v$V" dist/NotAVirus-mac.dmg --clobber
+          gh release upload "v$V" out/*.zip --clobber

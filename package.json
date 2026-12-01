@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis portable",
-    "dist:mac": "electron-builder --mac dir --universal"
+    "dist:mac": "electron-builder --mac dir"
   },
   "devDependencies": {
     "electron": "^33.2.1",
@@ -53,10 +53,7 @@
       "gatekeeperAssess": false,
       "target": [
         {
-          "target": "dir",
-          "arch": [
-            "universal"
-          ]
+          "target": "dir"
         }
       ]
     }
