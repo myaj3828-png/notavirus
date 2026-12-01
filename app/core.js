@@ -157,6 +157,12 @@ function ytWin() {
 const YT_STATE = `(() => { const v = document.querySelector('video'); if (!v) return null;
   return { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, playing: !v.paused && !v.ended, ended: v.ended,
            title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('.ad-showing') }; })()`;
+// 광고가 나오면 음소거 + 빨리 감기 + [건너뛰기] 자동 클릭
+let ytAdOn = false;
+const YT_SKIP_AD = `(() => { const v = document.querySelector('video');
+  if (v) { v.muted = true; try { v.playbackRate = 16; } catch (_) {} if (isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.3) { try { v.currentTime = v.duration - 0.1; } catch (_) {} } }
+  const b = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, button[class*="skip-button"]'); if (b) b.click();
+  const o = document.querySelector('.ytp-ad-overlay-close-button'); if (o) o.click(); })()`;
 function ytPoll() {
   clearInterval(ytTimer);
   ytTimer = setInterval(async () => {
@@ -164,11 +170,13 @@ function ytPoll() {
     try {
       const st = await yt.webContents.executeJavaScript(YT_STATE, true);
       if (!st) return;
+      if (st.ad) { ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
+      else if (ytAdOn) { ytAdOn = false; await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v) { v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; } })()`, true); }
       await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v && Math.abs(v.volume - ${ytVol}) > 0.01) v.volume = ${ytVol}; })()`, true);
       if (st.ended && !st.ad && !ytIsList) { if (ytEndedSent) return; ytEndedSent = true; }
       send('yt-state', st);
     } catch (e) { /* 페이지 바뀌는 중 */ }
-  }, 700);
+  }, 400);
 }
 ipcMain.handle('yt-title', async (_e, url) => {
   url = String(url || '');
