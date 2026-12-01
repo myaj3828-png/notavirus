@@ -133,7 +133,9 @@ function toggleMini(force) {
 }
 ipcMain.on('mini', (_e, a) => { if (a === 'open') toggleMini(true); else if (a === 'close') toggleMini(false); else if (a === 'toggle') toggleMini(); });
 ipcMain.on('mini-state', (_e, d) => { if (mini && !mini.isDestroyed()) mini.webContents.send('mini-state', d); });
-ipcMain.on('mini-cmd', (_e, c) => { if (c === 'main') { showMain(); toggleMini(false); return; } send('mini-cmd', String(c)); });
+ipcMain.on('mini-cmd', (_e, c) => { if (c === 'main') { showMain(); toggleMini(false); return; }
+  if ((c === 'chat-on' || c === 'chat-off') && mini && !mini.isDestroyed()) { try { const [x, y] = mini.getPosition(), h = c === 'chat-on' ? 440 : 140; const wa = require('electron').screen.getDisplayNearestPoint({ x, y }).workArea; mini.setResizable(true); mini.setSize(300, h); mini.setResizable(false); if (y + h > wa.y + wa.height) mini.setPosition(x, Math.max(wa.y, wa.y + wa.height - h)); } catch (e) {} }
+  send('mini-cmd', String(c)); });
 
 ipcMain.handle('update-info', () => ({ repo: readCfg().repo || '', v: curVer() }));
 ipcMain.handle('set-repo', (_e, repo) => {
