@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('desk', {
   // 창 버튼
   win: (a) => ipcRenderer.send('win', String(a)),
   winState: () => ipcRenderer.invoke('win-state'),
+  memInfo: () => ipcRenderer.invoke('mem-info'),
   onWinState(cb) { ipcRenderer.on('win-state', (_e, d) => { try { cb(d); } catch (err) {} }); },
   // 유튜브 재생
   ytPlay: (url) => ipcRenderer.invoke('yt-play', String(url || '')),

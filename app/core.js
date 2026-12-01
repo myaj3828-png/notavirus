@@ -15,29 +15,37 @@ function readCfg() { let c = {}; try { c = JSON.parse(fs.readFileSync(cfgFile(),
 function localVer() { try { return Number(JSON.parse(fs.readFileSync(curFile(), 'utf8')).v) || 0; } catch (e) { return 0; } }
 function curVer() { return Math.max(BUNDLED_VER, localVer()); }
 function entryFile() { return path.join(ctx.dir, 'index.html'); }
-function get(url, hops = 0) {
+function get(url, hops = 0, extra) {
   return new Promise((ok, no) => {
-    https.get(url, { headers: { 'User-Agent': 'notavirus-updater', 'Cache-Control': 'no-cache' } }, (r) => {
-      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && hops < 5) { r.resume(); get(r.headers.location, hops + 1).then(ok, no); return; }
+    https.get(url, { headers: Object.assign({ 'User-Agent': 'notavirus-updater', 'Cache-Control': 'no-cache' }, extra || {}) }, (r) => {
+      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && hops < 5) { r.resume(); get(r.headers.location, hops + 1, extra).then(ok, no); return; }
       if (r.statusCode !== 200) { r.resume(); no(new Error('HTTP ' + r.statusCode)); return; }
       const parts = []; r.on('data', (c) => parts.push(c)); r.on('end', () => ok(Buffer.concat(parts)));
     }).on('error', no);
   });
 }
 function send(ch, data) { if (win && !win.isDestroyed()) win.webContents.send(ch, data); }
-let checking = false;
+// 지금 화면에 떠 있는 버전 (다운로드만 받고 아직 재시작 안 했으면 curVer 보다 작다)
+const runVer = (() => { try { return Number(JSON.parse(fs.readFileSync(path.join(ctx.dir, 'version.json'), 'utf8')).v) || BUNDLED_VER; } catch (e) { return BUNDLED_VER; } })();
+// GitHub API 로 바로 받기 (raw 주소는 캐시 때문에 몇 분 늦게 바뀜) → 막히면 raw 로
+async function fetchRepo(repo, file) {
+  try { return await get(`https://api.github.com/repos/${repo}/contents/${file}?ref=main&t=${Date.now()}`, 0, { Accept: 'application/vnd.github.raw' }); }
+  catch (e) { return await get(`https://raw.githubusercontent.com/${repo}/main/${file}?t=${Date.now()}`); }
+}
+let checking = false, lastCheck = 0, lastNag = 0;
+function nagReady() { if (curVer() > runVer && Date.now() - lastNag > 60 * 60 * 1000) { lastNag = Date.now(); send('update-status', { state: 'ready', v: curVer() }); return true; } return false; }
 async function checkUpdate(manual) {
+  lastCheck = Date.now();
   const repo = readCfg().repo;
   if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) { if (manual) send('update-status', { state: 'norepo' }); return; }
   if (checking) return; checking = true;
   try {
-    const base = `https://raw.githubusercontent.com/${repo}/main/`;
-    const v = JSON.parse((await get(base + 'version.json?t=' + Date.now())).toString('utf8')).v;
-    if (!(Number(v) > curVer())) { send('update-status', { state: 'latest', v: curVer(), manual: !!manual }); return; }
-    const meta = JSON.parse((await get(base + 'version.json?t=' + Date.now())).toString('utf8'));
+    const meta = JSON.parse((await fetchRepo(repo, 'version.json')).toString('utf8'));
+    const v = meta.v;
+    if (!(Number(v) > curVer())) { if (manual && curVer() > runVer) { lastNag = Date.now(); send('update-status', { state: 'ready', v: curVer() }); } else if (!nagReady()) send('update-status', { state: 'latest', v: curVer(), manual: !!manual }); return; }
     const names = (Array.isArray(meta.files) ? meta.files : ['index.html']).filter((n) => ['index.html', 'core.js', 'preload.js'].includes(n));
     const got = {};
-    for (const n of names) got[n] = await get(base + 'app/' + n + '?t=' + Date.now());
+    for (const n of names) got[n] = await fetchRepo(repo, 'app/' + n);
     if (got['index.html'] && (got['index.html'].length < 2000 || !got['index.html'].toString('utf8', 0, 300).includes('<!DOCTYPE html>'))) throw new Error('받은 화면 파일이 이상해요');
     for (const n of ['core.js', 'preload.js']) if (got[n] && got[n].length < 200) throw new Error('받은 ' + n + ' 파일이 이상해요');
     // 빠진 파일은 지금 쓰는 것을 그대로 옮겨 담는다 (세 파일이 늘 한 묶음)
@@ -50,7 +58,7 @@ async function checkUpdate(manual) {
     for (const n in got) fs.writeFileSync(path.join(dest, n), got[n]);
     fs.writeFileSync(path.join(dest, 'version.json'), JSON.stringify({ v: Number(v) }));
     fs.writeFileSync(curFile(), JSON.stringify({ dir: name, v: Number(v) }));
-    send('update-status', { state: 'ready', v: Number(v) });
+    lastNag = Date.now(); send('update-status', { state: 'ready', v: Number(v) });
   } catch (e) {
     send('update-status', { state: 'error', msg: String(e && e.message || e), manual: !!manual });
   } finally { checking = false; }
@@ -109,7 +117,7 @@ let mini = null;
 function toggleMini(force) {
   const open = force === undefined ? !(mini && !mini.isDestroyed()) : force;
   if (!open) { if (mini && !mini.isDestroyed()) mini.close(); return; }
-  if (mini && !mini.isDestroyed()) { mini.show(); return; }
+  if (mini && !mini.isDestroyed()) { mini.show(); if (win && !win.isDestroyed()) win.hide(); return; }
   const p = readPrefs();
   mini = new BrowserWindow({ width: 300, height: 140, x: p.miniX, y: p.miniY, frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true,
     maximizable: false, minimizable: false, backgroundColor: '#dde6f2', title: '미니 모드', icon: path.join(ctx.bundledDir, 'icon.png'),
@@ -117,12 +125,15 @@ function toggleMini(force) {
   mini.setAlwaysOnTop(true, 'floating');
   mini.loadFile(entryFile(), { hash: 'mini' });
   mini.on('moved', () => { if (!mini) return; const [x, y] = mini.getPosition(); const q = readPrefs(); q.miniX = x; q.miniY = y; writePrefs(q); });
-  mini.on('closed', () => { mini = null; send('mini-open', false); });
+  // 미니 모드가 닫히면 원래 프로그램 화면을 다시 띄운다
+  mini.on('closed', () => { mini = null; send('mini-open', false); if (!quitting && win && !win.isDestroyed() && !win.isVisible()) showMain(); });
   send('mini-open', true);
+  // 미니 모드일 땐 큰 창은 숨긴다 (작업 시간 · 노래는 그대로 돌아감)
+  if (win && !win.isDestroyed()) win.hide();
 }
 ipcMain.on('mini', (_e, a) => { if (a === 'open') toggleMini(true); else if (a === 'close') toggleMini(false); else if (a === 'toggle') toggleMini(); });
 ipcMain.on('mini-state', (_e, d) => { if (mini && !mini.isDestroyed()) mini.webContents.send('mini-state', d); });
-ipcMain.on('mini-cmd', (_e, c) => { if (c === 'main') { showMain(); return; } send('mini-cmd', String(c)); });
+ipcMain.on('mini-cmd', (_e, c) => { if (c === 'main') { showMain(); toggleMini(false); return; } send('mini-cmd', String(c)); });
 
 ipcMain.handle('update-info', () => ({ repo: readCfg().repo || '', v: curVer() }));
 ipcMain.handle('set-repo', (_e, repo) => {
@@ -133,7 +144,12 @@ ipcMain.handle('set-repo', (_e, repo) => {
   return true;
 });
 ipcMain.handle('check-update', () => { checkUpdate(true); });
-ipcMain.handle('restart', () => { app.relaunch(); app.exit(0); });
+ipcMain.handle('restart', () => {
+  // 휴대용(portable) exe 는 임시 폴더에서 돌아서, 원래 exe 경로로 다시 켜야 한다
+  const pf = process.env.PORTABLE_EXECUTABLE_FILE;
+  try { if (pf) app.relaunch({ execPath: pf, args: [] }); else app.relaunch(); } catch (e) { app.relaunch(); }
+  quitting = true; app.exit(0);
+});
 
 // ── 창 버튼 (─ □ ✕) ──────────────────────────────────────────────
 ipcMain.on('win', (_e, a) => {
@@ -142,15 +158,35 @@ ipcMain.on('win', (_e, a) => {
   else if (a === 'max') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
   else if (a === 'close') win.close();
 });
+ipcMain.handle('mem-info', () => {
+  const ids = { main: win && !win.isDestroyed() ? win.webContents.getOSProcessId() : -1, yt: yt && !yt.isDestroyed() ? yt.webContents.getOSProcessId() : -1, mini: (typeof mini !== 'undefined' && mini && !mini.isDestroyed()) ? mini.webContents.getOSProcessId() : -1 };
+  const out = { main: 0, yt: 0, mini: 0, etc: 0, total: 0 };
+  for (const m of app.getAppMetrics()) { const kb = (m.memory && (m.memory.privateBytes || m.memory.workingSetSize)) || 0; out.total += kb;
+    if (m.pid === ids.main) out.main += kb; else if (m.pid === ids.yt) out.yt += kb; else if (m.pid === ids.mini) out.mini += kb; else out.etc += kb; }
+  for (const k in out) out[k] = Math.round(out[k] / 1024);
+  return out;
+});
 ipcMain.handle('win-state', () => ({ max: !!(win && win.isMaximized()) }));
 
 // ── 유튜브를 프로그램 안에서 재생 ─────────────────────────────────────
 // 보이지 않는 창에서 유튜브 페이지를 열고, 그 안의 영상만 조종한다.
-let yt = null, ytTimer = null, ytVol = 0.7, ytEndedSent = false, ytIsList = false;
+let yt = null, ytTimer = null, ytVol = 0.7, ytEndedSent = false, ytIsList = false, ytLast = null, ytIdleAt = 0;
+let ytBlockOn = false;
+function ytBlockImages() {
+  if (ytBlockOn) return; ytBlockOn = true;
+  try {
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ['*://i.ytimg.com/*', '*://*.ggpht.com/*', '*://i9.ytimg.com/*'] }, (d, cb) => {
+      cb({ cancel: !!(yt && !yt.isDestroyed() && d.webContentsId === yt.webContents.id) });
+    });
+  } catch (e) {}
+}
 function ytWin() {
   if (yt && !yt.isDestroyed()) return yt;
   yt = new BrowserWindow({ show: false, width: 960, height: 540, webPreferences: { backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true } });
   yt.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  yt.webContents.setAudioMuted(false);
+  // 안 보이는 창이라 화면 그리기를 아끼고, 댓글·추천 영상 같은 무거운 부분은 숨긴다
+  yt.webContents.on('dom-ready', () => { try { yt.webContents.insertCSS('#secondary,#comments,#related,ytd-watch-next-secondary-results-renderer,#masthead-container,ytd-merch-shelf-renderer,#chat,ytd-live-chat-frame{display:none!important}'); } catch (e) {} });
   yt.on('closed', () => { yt = null; clearInterval(ytTimer); ytTimer = null; });
   return yt;
 }
@@ -170,6 +206,12 @@ function ytPoll() {
     try {
       const st = await yt.webContents.executeJavaScript(YT_STATE, true);
       if (!st) return;
+      if (ytLast) { ytLast.t = st.t; try { const u = yt.webContents.getURL(); if (/[?&]v=/.test(u)) ytLast.url = u; } catch (e) {} }
+      // 소리만 들으면 되니까 화질을 제일 낮게 (메모리 · CPU 절약)
+      if (!st.ad) await yt.webContents.executeJavaScript(`(() => { const p = document.getElementById('movie_player'); if (p && p.setPlaybackQualityRange && p.getPlaybackQuality && p.getPlaybackQuality() !== 'tiny') { try { p.setPlaybackQualityRange('tiny', 'tiny'); p.setPlaybackQuality && p.setPlaybackQuality('tiny'); } catch (_) {} } })()`, true);
+      // 10분 넘게 멈춰 있으면 유튜브 창을 닫아서 메모리를 돌려준다 (다시 ▶ 누르면 이어서 재생)
+      if (st.playing || st.ad) ytIdleAt = 0; else if (!ytIdleAt) ytIdleAt = Date.now();
+      else if (Date.now() - ytIdleAt > 10 * 60 * 1000) { ytIdleAt = 0; const keep = ytLast; yt.destroy(); ytLast = keep; send('yt-state', { sleep: true, t: keep ? keep.t : 0 }); return; }
       if (st.ad) { ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
       else if (ytAdOn) { ytAdOn = false; await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v) { v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; } })()`, true); }
       await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v && Math.abs(v.volume - ${ytVol}) > 0.01) v.volume = ${ytVol}; })()`, true);
@@ -190,6 +232,7 @@ ipcMain.handle('yt-play', (_e, url) => {
   ytIsList = /[?&]list=/.test(url) && !/[?&]v=/.test(url);
   if (ytIsList) url = url.replace('/playlist?', '/watch?');
   ytEndedSent = false;
+  ytBlockImages(); ytLast = { url, t: 0 }; ytIdleAt = 0;
   ytWin().loadURL(url);
   ytPoll();
   return true;
@@ -230,6 +273,11 @@ ipcMain.handle('yt-logout', async () => {
 ipcMain.handle('yt-cmd', async (_e, cmd, arg) => {
   if (cmd === 'stop') { if (yt && !yt.isDestroyed()) yt.destroy(); return; }
   if (cmd === 'vol') { ytVol = Math.min(1, Math.max(0, Number(arg) || 0)); }
+  if ((!yt || yt.isDestroyed()) && cmd === 'toggle' && ytLast) {
+    let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, '');
+    if (ytLast.t > 3) u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(ytLast.t) + 's';
+    ytBlockImages(); ytEndedSent = false; ytIdleAt = 0; ytWin().loadURL(u); ytPoll(); return;
+  }
   if (!yt || yt.isDestroyed()) return;
   const js = {
     toggle: `(() => { const v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); } })()`,
@@ -283,6 +331,9 @@ function createWindow() {
   });
   win.loadFile(entryFile());
   win.webContents.once('did-finish-load', () => setTimeout(() => checkUpdate(false), 3000));
+  // 켜 둔 채로도 새 버전을 알 수 있게: 20분마다, 그리고 트레이에서 다시 열 때(5분 간격) 확인
+  setInterval(() => checkUpdate(false), 20 * 60 * 1000);
+  win.on('show', () => { if (Date.now() - lastCheck > 5 * 60 * 1000) setTimeout(() => checkUpdate(false), 1500); });
 
   // 유튜브 같은 바깥 링크는 기본 브라우저로 연다
   win.webContents.setWindowOpenHandler(({ url }) => {
