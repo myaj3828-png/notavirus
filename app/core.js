@@ -305,12 +305,15 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     if (process.platform === 'win32') app.setAppUserModelId('com.ninjatabi.notavirus');
     createWindow(); makeTray(); startTracker();
+    if (process.platform === 'darwin') app.on('activate', showMain);
     const p = readPrefs(); if (p.autostart) applyAutostart(true);
   });
 }
 
 function createWindow() {
-  Menu.setApplicationMenu(null);
+  // 맥은 메뉴가 없으면 Cmd+C/V(복사·붙여넣기)가 안 돼서 기본 메뉴를 둔다
+  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
+  else Menu.setApplicationMenu(null);
   const startHidden = process.argv.includes('--hidden');
   win = new BrowserWindow({
     width: 1366,
@@ -380,7 +383,32 @@ while ($true) {
 }
 `;
 
+// 맥: 맨 앞 프로그램 이름을 2초마다 읽는다 (lsappinfo — 따로 권한이 필요 없음)
+function startTrackerMac() {
+  try {
+    const selfName = path.basename(process.execPath).toLowerCase();
+    const sh = 'while true; do n=$(/usr/bin/lsappinfo info -only name "$(/usr/bin/lsappinfo front)" 2>/dev/null | sed -E \'s/.*="?([^"]*)"?$/\\1/\'); printf "%s\\t\\n" "$n"; sleep 2; done';
+    tracker = spawn('/bin/sh', ['-c', sh]);
+    let buf = '';
+    tracker.stdout.setEncoding('utf8');
+    tracker.stdout.on('data', (chunk) => {
+      buf += chunk;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        const proc = (line.split('\t')[0] || '').trim();
+        const lp = proc.toLowerCase();
+        const self = lp === selfName || lp === 'electron' || lp === '정말바이러스아닙니다';
+        if (win && !win.isDestroyed()) win.webContents.send('active-app', { proc, title: '', self, idle: powerMonitor.getSystemIdleTime() });
+      }
+    });
+    tracker.on('exit', () => { tracker = null; });
+  } catch (e) { console.error('mac tracker failed', e); }
+}
+
 function startTracker() {
+  if (process.platform === 'darwin') { startTrackerMac(); return; }
   if (process.platform !== 'win32') return;
   try {
     const file = path.join(app.getPath('userData'), 'tracker.ps1');

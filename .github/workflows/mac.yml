@@ -1,0 +1,35 @@
+name: 맥용 설치 파일 만들기
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx electron-builder --mac dir --universal --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: 앱에 서명(무료 ad-hoc) 하고 dmg 만들기
+        run: |
+          APP=$(ls -d dist/mac-universal/*.app | head -1)
+          echo "app: $APP"
+          xattr -cr "$APP"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --verbose=2 "$APP"
+          mkdir -p dmgroot
+          cp -R "$APP" dmgroot/
+          ln -s /Applications dmgroot/Applications
+          hdiutil create -volname "정말바이러스아닙니다" -srcfolder dmgroot -ov -format UDZO dist/NotAVirus-mac.dmg
+          ls -la dist
+      - name: 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release upload "v$V" dist/NotAVirus-mac.dmg --clobber

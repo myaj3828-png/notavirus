@@ -9,7 +9,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis portable"
+    "dist": "electron-builder --win nsis portable",
+    "dist:mac": "electron-builder --mac dir --universal"
   },
   "devDependencies": {
     "electron": "^33.2.1",
@@ -43,6 +44,21 @@
     },
     "portable": {
       "artifactName": "NotAVirus-Portable-${version}.exe"
+    },
+    "mac": {
+      "icon": "build/icon_mac.png",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "universal"
+          ]
+        }
+      ]
     }
   }
 }
