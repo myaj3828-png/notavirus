@@ -201,6 +201,25 @@ const YT_SKIP_AD = `(() => { const v = document.querySelector('video');
   if (v) { v.muted = true; try { v.playbackRate = 16; } catch (_) {} if (isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.3) { try { v.currentTime = v.duration - 0.1; } catch (_) {} } }
   const b = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, button[class*="skip-button"]'); if (b) b.click();
   const o = document.querySelector('.ytp-ad-overlay-close-button'); if (o) o.click(); })()`;
+const YT_EQ = `(() => { try {
+  const v = document.querySelector('video'); if (!v || v.paused || typeof v.captureStream !== 'function') return null;
+  let A = window.__nvEq;
+  const bad = !A || A.v !== v || A.src !== v.currentSrc || !A.tr || A.tr.readyState === 'ended';
+  if (bad) {
+    if (A && A.fail > 5 && A.v === v && A.src === v.currentSrc) return null;
+    const fail = A && A.v === v && A.src === v.currentSrc ? (A.fail || 0) + 1 : 0;
+    try { if (A && A.ctx) A.ctx.close(); } catch (_) {}
+    window.__nvEq = A = { v, src: v.currentSrc, fail };
+    const ms = v.captureStream(); const tr = ms.getAudioTracks()[0]; if (!tr) return null;
+    const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0.6;
+    ctx.createMediaStreamSource(new MediaStream([tr])).connect(an);
+    A.ctx = ctx; A.an = an; A.tr = tr; A.buf = new Uint8Array(an.frequencyBinCount);
+  }
+  if (A.ctx.state === 'suspended') { try { A.ctx.resume(); } catch (_) {} }
+  A.an.getByteFrequencyData(A.buf);
+  const b = A.buf, band = (lo, hi) => { let m = 0; for (let i = lo; i < hi && i < b.length; i++) m += b[i]; return m / Math.max(1, hi - lo) / 255; };
+  const g = [1, 1.1, 1.4, 2.2]; return [band(0, 2), band(2, 6), band(6, 16), band(16, 48)].map((x, i) => Math.round(Math.min(1, x * g[i]) * 100) / 100);
+} catch (e) { return null; } })()`;
 function ytPoll() {
   clearInterval(ytTimer);
   ytTimer = setInterval(async () => {
@@ -273,6 +292,10 @@ ipcMain.handle('yt-logout', async () => {
 });
 
 ipcMain.handle('yt-cmd', async (_e, cmd, arg) => {
+  if (cmd === 'eq') { // 음향 막대: 소리 크기만 읽어요. 소리 나가는 길은 건드리지 않아요 (captureStream은 복사본)
+    if (!yt || yt.isDestroyed()) return null;
+    try { const r = await yt.webContents.executeJavaScript(YT_EQ, true); return Array.isArray(r) ? r : null; } catch (e) { return null; }
+  }
   if (cmd === 'stop') { if (yt && !yt.isDestroyed()) yt.destroy(); return; }
   if (cmd === 'vol') { ytVol = Math.min(1, Math.max(0, Number(arg) || 0)); }
   if ((!yt || yt.isDestroyed()) && cmd === 'toggle' && ytLast) {
