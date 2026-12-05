@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('desk', {
   // 유튜브 재생
   ytPlay: (url) => ipcRenderer.invoke('yt-play', String(url || '')),
   ytTitle: (url) => ipcRenderer.invoke('yt-title', String(url || '')),
+  ytList: (id) => ipcRenderer.invoke('yt-list', String(id || '')),
   ytCmd: (cmd, arg) => ipcRenderer.invoke('yt-cmd', String(cmd), arg),
   ytLogin: () => ipcRenderer.invoke('yt-login'),
   ytLogout: () => ipcRenderer.invoke('yt-logout'),

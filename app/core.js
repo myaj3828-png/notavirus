@@ -177,7 +177,7 @@ let ytBlockOn = false;
 function ytBlockImages() {
   if (ytBlockOn) return; ytBlockOn = true;
   try {
-    session.defaultSession.webRequest.onBeforeRequest({ urls: ['*://i.ytimg.com/*', '*://*.ggpht.com/*', '*://i9.ytimg.com/*'] }, (d, cb) => {
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ['*://i.ytimg.com/*', '*://*.ggpht.com/*', '*://i9.ytimg.com/*', '*://*.doubleclick.net/*', '*://*.googlesyndication.com/*', '*://*.googleadservices.com/*', '*://www.youtube.com/pagead/*', '*://www.youtube.com/api/stats/ads*', '*://www.youtube.com/ptracking*'] }, (d, cb) => {
       cb({ cancel: !!(yt && !yt.isDestroyed() && d.webContentsId === yt.webContents.id) });
     });
   } catch (e) {}
@@ -188,13 +188,36 @@ function ytWin() {
   yt.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   yt.webContents.setAudioMuted(false);
   // 안 보이는 창이라 화면 그리기를 아끼고, 댓글·추천 영상 같은 무거운 부분은 숨긴다
-  yt.webContents.on('dom-ready', () => { try { yt.webContents.insertCSS('#secondary,#comments,#related,ytd-watch-next-secondary-results-renderer,#masthead-container,ytd-merch-shelf-renderer,#chat,ytd-live-chat-frame{display:none!important}'); } catch (e) {} });
+  yt.webContents.on('dom-ready', () => { try { yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true).catch(() => {}); } catch (e) {} try { yt.webContents.insertCSS('#secondary,#comments,#related,ytd-watch-next-secondary-results-renderer,#masthead-container,ytd-merch-shelf-renderer,#chat,ytd-live-chat-frame{display:none!important}'); } catch (e) {} });
   yt.on('closed', () => { yt = null; clearInterval(ytTimer); ytTimer = null; });
   return yt;
 }
 const YT_STATE = `(() => { const v = document.querySelector('video'); if (!v) return null;
-  return { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, playing: !v.paused && !v.ended, ended: v.ended,
+  return { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, playing: !v.paused && !v.ended && !window.__nvEnded, ended: (window.__nvList ? false : v.ended) || !!window.__nvEnded,
            title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('.ad-showing') }; })()`;
+
+// 유튜브 창 안에서 계속 지켜보는 작은 도우미: 광고 즉시 음소거 · 추천곡 자동재생 막기 · 음량은 플레이어 기능으로
+const YT_GUARD = (vol, isList, want) => `(() => { try {
+  const W = window; W.__nvVol = ${Math.round(vol * 100)}; W.__nvList = ${isList ? 'true' : 'false'}; W.__nvWant = ${JSON.stringify(want || '')};
+  if (W.__nvGuard) return; W.__nvGuard = 1; W.__nvEnded = 0;
+  const tick = () => { try {
+    const p = document.getElementById('movie_player'), v = document.querySelector('video'); if (!v) return;
+    const ad = !!document.querySelector('.ad-showing,.ad-interrupting');
+    if (ad) { if (!v.muted) { v.muted = true; W.__nvMutedAd = 1; } try { v.playbackRate = 16; } catch (_) {}
+      if (isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.3) { try { v.currentTime = v.duration - 0.1; } catch (_) {} }
+      const b = document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,button[class*="skip-button"]'); if (b) b.click();
+      return; }
+    if (W.__nvMutedAd) { W.__nvMutedAd = 0; v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; try { p && p.unMute && p.unMute(); } catch (_) {} }
+    if (p && p.getVolume && p.setVolume) { if (Math.abs(p.getVolume() - W.__nvVol) > 1) p.setVolume(W.__nvVol); if (p.isMuted && p.isMuted() && !v.muted) p.unMute(); }
+    const t = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]'); if (t) t.click();
+    const u = new URL(location.href), vid = u.searchParams.get('v');
+    if (!W.__nvList) { if (W.__nvWant && vid && vid !== W.__nvWant && !W.__nvEnded) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} }
+      if (!W.__nvEnded && isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.4 && !v.paused) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} } }
+    else if (!u.searchParams.get('list') && vid && !W.__nvEnded) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} }
+  } catch (_) {} };
+  setInterval(tick, 120); document.addEventListener('playing', tick, true); document.addEventListener('loadeddata', tick, true);
+} catch (_) {} })()`;
+let ytWant = '';
 // 광고가 나오면 음소거 + 빨리 감기 + [건너뛰기] 자동 클릭
 let ytAdOn = false;
 const YT_SKIP_AD = `(() => { const v = document.querySelector('video');
@@ -235,8 +258,8 @@ function ytPoll() {
       else if (Date.now() - ytIdleAt > 10 * 60 * 1000) { ytIdleAt = 0; const keep = ytLast; yt.destroy(); ytLast = keep; send('yt-state', { sleep: true, t: keep ? keep.t : 0 }); return; }
       if (st.ad) { ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
       else if (ytAdOn) { ytAdOn = false; await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v) { v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; } })()`, true); }
-      await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v && Math.abs(v.volume - ${ytVol}) > 0.01) v.volume = ${ytVol}; })()`, true);
-      if (st.ended && !st.ad && !ytIsList) { if (ytEndedSent) return; ytEndedSent = true; }
+      await yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true);
+      if (st.ended && !st.ad) { if (ytEndedSent) return; ytEndedSent = true; }
       send('yt-state', st);
     } catch (e) { /* 페이지 바뀌는 중 */ }
   }, 400);
@@ -247,13 +270,33 @@ ipcMain.handle('yt-title', async (_e, url) => {
   try { const j = JSON.parse((await get('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url))).toString('utf8')); return String(j.title || '').slice(0, 120); }
   catch (err) { return ''; }
 });
+// 유튜브 재생목록 → 곡 목록 (제목 + 영상 id, 최대 200곡)
+ipcMain.handle('yt-list', async (_e, id) => {
+  id = String(id || ''); if (!/^[\w-]{10,64}$/.test(id)) return null;
+  try {
+    const html = (await get('https://www.youtube.com/playlist?list=' + id + '&hl=ko', 0, { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept-Language': 'ko-KR,ko;q=0.9' })).toString('utf8');
+    const m = html.match(/var ytInitialData\s*=\s*(\{[\s\S]*?\});\s*<\/script>/) || html.match(/ytInitialData"\]\s*=\s*(\{[\s\S]*?\});/);
+    if (!m) return null;
+    const data = JSON.parse(m[1]), out = [], seen = new Set();
+    let title = '';
+    const walk = (o, depth) => { if (!o || typeof o !== 'object' || depth > 40 || out.length >= 200) return;
+      if (Array.isArray(o)) { for (const x of o) walk(x, depth + 1); return; }
+      if (!title && o.playlistHeaderRenderer && o.playlistHeaderRenderer.title) { const t = o.playlistHeaderRenderer.title; title = t.simpleText || (t.runs && t.runs.map((r) => r.text).join('')) || ''; }
+      if (!title && o.pageHeaderRenderer && o.pageHeaderRenderer.pageTitle) title = String(o.pageHeaderRenderer.pageTitle);
+      const r = o.playlistVideoRenderer || o.playlistPanelVideoRenderer;
+      if (r && /^[\w-]{11}$/.test(r.videoId || '') && !seen.has(r.videoId)) { seen.add(r.videoId); const t = r.title || {}; out.push({ vid: r.videoId, title: String(t.simpleText || (t.runs && t.runs.map((x) => x.text).join('')) || '').slice(0, 80) }); }
+      for (const k in o) walk(o[k], depth + 1); };
+    walk(data, 0);
+    return out.length ? { title: String(title).slice(0, 40), items: out } : null;
+  } catch (err) { return null; }
+});
 ipcMain.handle('yt-play', (_e, url) => {
   url = String(url || '');
   if (!/^https:\/\/(www\.)?youtube\.com\/(watch|playlist)\?/.test(url)) return false;
   ytIsList = /[?&]list=/.test(url) && !/[?&]v=/.test(url);
   if (ytIsList) url = url.replace('/playlist?', '/watch?');
   ytEndedSent = false;
-  ytBlockImages(); ytLast = { url, t: 0 }; ytIdleAt = 0;
+  ytBlockImages(); ytLast = { url, t: 0 }; ytIdleAt = 0; ytWant = ((url.match(/[?&]v=([\w-]{11})/) || [])[1]) || '';
   ytWin().loadURL(url);
   ytPoll();
   return true;
@@ -307,7 +350,7 @@ ipcMain.handle('yt-cmd', async (_e, cmd, arg) => {
   const js = {
     toggle: `(() => { const v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); } })()`,
     seek: `(() => { const v = document.querySelector('video'); if (v) v.currentTime = ${Math.max(0, Number(arg) || 0)}; })()`,
-    vol: `(() => { const v = document.querySelector('video'); if (v) v.volume = ${ytVol}; })()`,
+    vol: `(() => { window.__nvVol = ${Math.round(ytVol * 100)}; const p = document.getElementById('movie_player'); if (p && p.setVolume) p.setVolume(${Math.round(ytVol * 100)}); else { const v = document.querySelector('video'); if (v) v.volume = ${ytVol}; } })()`,
   }[cmd];
   if (js) { try { await yt.webContents.executeJavaScript(js, true); } catch (e) {} }
 });
