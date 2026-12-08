@@ -173,7 +173,7 @@ ipcMain.handle('win-state', () => ({ max: !!(win && win.isMaximized()) }));
 // ── 유튜브를 프로그램 안에서 재생 ─────────────────────────────────────
 // 보이지 않는 창에서 유튜브 페이지를 열고, 그 안의 영상만 조종한다.
 let yt = null, ytTimer = null, ytVol = 0.7, ytEndedSent = false, ytIsList = false, ytLast = null, ytIdleAt = 0;
-let ytBlockOn = false, ytEqNoEl = false, ytStallAt = 0, ytStallT = -1;
+let ytBlockOn = false, ytEqNoEl = true, ytStallAt = 0, ytStallT = -1;
 function ytBlockImages() {
   if (ytBlockOn) return; ytBlockOn = true;
   try {
@@ -215,7 +215,7 @@ const YT_GUARD = (vol, isList, want) => `(() => { try {
       if (isFinite(d) && d > 0 && d <= 75 && (!known || Math.abs(d - known) > 2) && v.currentTime < d - 0.3) { try { v.currentTime = d - 0.1; } catch (_) {} }
       const b = document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,button[class*="skip-button"]'); if (b) b.click();
       return; }
-    if (W.__nvMutedAd) { W.__nvMutedAd = 0; v.muted = false; try { p && p.unMute && p.unMute(); } catch (_) {} }
+    if (W.__nvMutedAd || v.muted) { W.__nvMutedAd = 0; v.muted = false; try { p && p.unMute && p.unMute(); } catch (_) {} }
     if (v.playbackRate > 2) v.playbackRate = 1;
     // 내가 멈춘 게 아닌데 멈춰 있으면(유튜브가 혼자 멈춤) 잠깐 뒤 다시 재생
     if (!v.paused) { W.__nvPlayed = 1; W.__nvOddPause = 0; }
@@ -380,7 +380,7 @@ ipcMain.handle('yt-cmd', async (_e, cmd, arg) => {
     if (!yt || yt.isDestroyed()) return null;
     try { const r = await yt.webContents.executeJavaScript(YT_EQ(ytEqNoEl), true);
       // 오디오 그래프에 연결했는데 무음이면 소리가 안 나는 상태 → 그 자리부터 다시 불러오고, 이 방법은 다시 안 쓴다
-      if (r && r.reload) { ytEqNoEl = true; const st = await yt.webContents.executeJavaScript(YT_STATE, true).catch(() => null); if (ytLast) { let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); if (st && st.t > 2) u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); } }
+      if (r && r.reload) { const st = await yt.webContents.executeJavaScript(YT_STATE, true).catch(() => null); if (ytLast) { let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); if (st && st.t > 2) u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); } }
       return Array.isArray(r) ? r : (r && r.e ? { e: String(r.e).slice(0, 80) } : null); } catch (e) { return { e: 'exec' }; }
   }
   if (cmd === 'stop') { if (yt && !yt.isDestroyed()) yt.destroy(); return; }
