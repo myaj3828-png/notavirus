@@ -173,7 +173,7 @@ ipcMain.handle('win-state', () => ({ max: !!(win && win.isMaximized()) }));
 // ── 유튜브를 프로그램 안에서 재생 ─────────────────────────────────────
 // 보이지 않는 창에서 유튜브 페이지를 열고, 그 안의 영상만 조종한다.
 let yt = null, ytTimer = null, ytVol = 0.7, ytEndedSent = false, ytIsList = false, ytLast = null, ytIdleAt = 0;
-let ytBlockOn = false;
+let ytBlockOn = false, ytEqNoEl = false, ytStallAt = 0, ytStallT = -1;
 function ytBlockImages() {
   if (ytBlockOn) return; ytBlockOn = true;
   try {
@@ -194,55 +194,93 @@ function ytWin() {
 }
 const YT_STATE = `(() => { const v = document.querySelector('video'); if (!v) return null;
   return { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, playing: !v.paused && !v.ended && !window.__nvEnded, ended: (window.__nvList ? false : v.ended) || !!window.__nvEnded,
-           title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('.ad-showing') }; })()`;
+           title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('.ad-showing'), up: !!window.__nvUserPause, rs: v.readyState }; })()`;
 
 // 유튜브 창 안에서 계속 지켜보는 작은 도우미: 광고 즉시 음소거 · 추천곡 자동재생 막기 · 음량은 플레이어 기능으로
 const YT_GUARD = (vol, isList, want) => `(() => { try {
   const W = window; W.__nvVol = ${Math.round(vol * 100)}; W.__nvList = ${isList ? 'true' : 'false'}; W.__nvWant = ${JSON.stringify(want || '')};
-  if (W.__nvGuard) return; W.__nvGuard = 1; W.__nvEnded = 0;
+  if (W.__nvGuard) return; W.__nvGuard = 1; W.__nvEnded = 0; W.__nvDur = {}; W.__nvOddPause = 0;
+  const vidNow = () => { try { return new URL(location.href).searchParams.get('v') || ''; } catch (_) { return ''; } };
   const tick = () => { try {
     const p = document.getElementById('movie_player'), v = document.querySelector('video'); if (!v) return;
-    const ad = !!document.querySelector('.ad-showing,.ad-interrupting');
-    if (ad) { if (!v.muted) { v.muted = true; W.__nvMutedAd = 1; } try { v.playbackRate = 16; } catch (_) {}
-      if (isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.3) { try { v.currentTime = v.duration - 0.1; } catch (_) {} }
+    // "계속 보고 계신가요?" 창이 뜨면 자동으로 [예] → 재생이 멈추지 않게
+    const cf = document.querySelector('yt-confirm-dialog-renderer #confirm-button button, yt-confirm-dialog-renderer #confirm-button, ytmusic-you-there-renderer button');
+    if (cf && cf.offsetParent !== null) { try { cf.click(); } catch (_) {} if (v.paused && !W.__nvUserPause && !W.__nvEnded) { try { v.play(); } catch (_) {} } }
+    const ad = !!(p && p.classList && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'))) || !!document.querySelector('#movie_player.ad-showing,#movie_player.ad-interrupting');
+    const vid = vidNow();
+    try { const E = W.__nvEq; if (E && E.elv && E.ctx && E.ctx.state === 'suspended') E.ctx.resume(); } catch (_) {}
+    if (ad) { if (!v.muted) { v.muted = true; W.__nvMutedAd = 1; } try { if (v.playbackRate < 16) v.playbackRate = 16; } catch (_) {}
+      // 끝으로 건너뛰기는 '진짜 짧은 광고 영상'일 때만 (노래 길이와 다르고 75초 이하) — 노래가 통째로 넘어가는 일 막기
+      const known = W.__nvDur[vid] || 0, d = v.duration;
+      if (isFinite(d) && d > 0 && d <= 75 && (!known || Math.abs(d - known) > 2) && v.currentTime < d - 0.3) { try { v.currentTime = d - 0.1; } catch (_) {} }
       const b = document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,button[class*="skip-button"]'); if (b) b.click();
       return; }
-    if (W.__nvMutedAd) { W.__nvMutedAd = 0; v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; try { p && p.unMute && p.unMute(); } catch (_) {} }
+    if (W.__nvMutedAd) { W.__nvMutedAd = 0; v.muted = false; try { p && p.unMute && p.unMute(); } catch (_) {} }
+    if (v.playbackRate > 2) v.playbackRate = 1;
+    // 내가 멈춘 게 아닌데 멈춰 있으면(유튜브가 혼자 멈춤) 잠깐 뒤 다시 재생
+    if (!v.paused) { W.__nvPlayed = 1; W.__nvOddPause = 0; }
+    else if (W.__nvPlayed && !W.__nvUserPause && !W.__nvEnded && !v.ended && !(isFinite(v.duration) && v.currentTime >= v.duration - 0.5)) { if (++W.__nvOddPause >= 14) { W.__nvOddPause = 0; try { v.play(); } catch (_) {} } }
+    if (vid && isFinite(v.duration) && v.duration > 1) W.__nvDur[vid] = v.duration;
     if (p && p.getVolume && p.setVolume) { if (Math.abs(p.getVolume() - W.__nvVol) > 1) p.setVolume(W.__nvVol); if (p.isMuted && p.isMuted() && !v.muted) p.unMute(); }
     const t = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]'); if (t) t.click();
-    const u = new URL(location.href), vid = u.searchParams.get('v');
+    // 끝났는지는 플레이어가 알려 주는 시간으로 (광고가 끼어 있어도 노래 시간 기준)
+    let ct = v.currentTime, du = v.duration; try { if (p && p.getCurrentTime && p.getDuration) { const a = p.getCurrentTime(), b2 = p.getDuration(); if (isFinite(a) && isFinite(b2) && b2 > 1) { ct = a; du = b2; } } } catch (_) {}
     if (!W.__nvList) { if (W.__nvWant && vid && vid !== W.__nvWant && !W.__nvEnded) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} }
-      if (!W.__nvEnded && isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.4 && !v.paused) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} } }
-    else if (!u.searchParams.get('list') && vid && !W.__nvEnded) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} }
+      if (!W.__nvEnded && isFinite(du) && du > 1 && ct >= du - 0.4 && !v.paused) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} } }
+    else { let u; try { u = new URL(location.href); } catch (_) {} if (u && !u.searchParams.get('list') && vid && !W.__nvEnded) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} } }
   } catch (_) {} };
-  setInterval(tick, 120); document.addEventListener('playing', tick, true); document.addEventListener('loadeddata', tick, true);
+  setInterval(tick, 150); document.addEventListener('playing', tick, true); document.addEventListener('loadeddata', tick, true);
 } catch (_) {} })()`;
 let ytWant = '';
 // 광고가 나오면 음소거 + 빨리 감기 + [건너뛰기] 자동 클릭
 let ytAdOn = false;
 const YT_SKIP_AD = `(() => { const v = document.querySelector('video');
-  if (v) { v.muted = true; try { v.playbackRate = 16; } catch (_) {} if (isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.3) { try { v.currentTime = v.duration - 0.1; } catch (_) {} } }
+  if (v) { v.muted = true; }
   const b = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, button[class*="skip-button"]'); if (b) b.click();
   const o = document.querySelector('.ytp-ad-overlay-close-button'); if (o) o.click(); })()`;
-const YT_EQ = `(() => { try {
-  const v = document.querySelector('video'); if (!v || v.paused || typeof v.captureStream !== 'function') return null;
-  let A = window.__nvEq;
-  const bad = !A || A.v !== v || A.src !== v.currentSrc || !A.tr || A.tr.readyState === 'ended';
-  if (bad) {
-    if (A && A.fail > 5 && A.v === v && A.src === v.currentSrc) return null;
-    const fail = A && A.v === v && A.src === v.currentSrc ? (A.fail || 0) + 1 : 0;
-    try { if (A && A.ctx) A.ctx.close(); } catch (_) {}
-    window.__nvEq = A = { v, src: v.currentSrc, fail };
-    const ms = v.captureStream(); const tr = ms.getAudioTracks()[0]; if (!tr) return null;
-    const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0.6;
-    ctx.createMediaStreamSource(new MediaStream([tr])).connect(an);
-    A.ctx = ctx; A.an = an; A.tr = tr; A.buf = new Uint8Array(an.frequencyBinCount);
-  }
-  if (A.ctx.state === 'suspended') { try { A.ctx.resume(); } catch (_) {} }
+// 음향 막대: 실제 소리 크기를 읽는다. 1) captureStream(소리 복사본) 2) 그게 무음이면 오디오 그래프에 연결
+// 실패하면 이유를 돌려줘서 화면에서 확인할 수 있게 한다 ({e:'...'})
+const YT_EQ = (noEl) => `(() => { try {
+  const W = window, v = document.querySelector('video'); if (!v) return { e: 'no-video' }; if (v.paused) return { e: 'paused' };
+  let A = W.__nvEq || (W.__nvEq = { mode: 'cap', zero: 0, tries: 0 });
+  const mk = () => { if (!A.ctx || A.ctx.state === 'closed') { A.ctx = new AudioContext(); } const an = A.ctx.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.5; an.minDecibels = -90; an.maxDecibels = -20; return an; };
+  if (A.ctx && A.ctx.state === 'suspended') { try { A.ctx.resume(); } catch (_) {} }
+  if (A.mode === 'cap') {
+    const stale = !A.an || A.v !== v || A.src !== v.currentSrc || !A.tr || A.tr.readyState === 'ended';
+    if (stale) {
+      if (++A.tries > 8) { A.mode = ${noEl ? "'off'" : "'el'"}; A.why = 'cap-fail'; A.tries = 0; return { e: 'cap-fail' }; }
+      if (typeof v.captureStream !== 'function') { A.mode = ${noEl ? "'off'" : "'el'"}; A.why = 'no-capture'; return { e: 'no-capture' }; }
+      try { if (A.srcNode) A.srcNode.disconnect(); } catch (_) {}
+      let ms; try { ms = v.captureStream(); } catch (er) { if (/secur|cross|origin/i.test(String(er && (er.name + er.message)))) { A.mode = 'off'; A.why = 'cap-security'; } return { e: 'cap-throw:' + String(er && er.name) }; }
+      const tr = ms.getAudioTracks()[0]; if (!tr) return { e: 'no-track' };
+      const an = mk(); A.srcNode = A.ctx.createMediaStreamSource(new MediaStream([tr])); A.srcNode.connect(an);
+      Object.assign(A, { an, tr, v, src: v.currentSrc, buf: new Uint8Array(an.frequencyBinCount), zero: 0 });
+    }
+  } else if (A.mode === 'el') {
+    // 영상 소리를 오디오 그래프로 돌린다. 오디오가 '켜짐' 상태일 때만 연결 (꺼진 상태로 연결하면 소리가 안 나니까)
+    if (!A.elv || A.elv !== v) {
+      if (!A.ctx || A.ctx.state === 'closed') A.ctx = new AudioContext();
+      if (A.ctx.state !== 'running') { try { A.ctx.resume(); } catch (_) {} return { e: 'ctx-' + A.ctx.state }; }
+      if (v.__nvSrc) return { e: 'el-used' };
+      try { if (A.srcNode) A.srcNode.disconnect(); } catch (_) {}
+      const an = mk(); const sn = A.ctx.createMediaElementSource(v); v.__nvSrc = sn; sn.connect(an); an.connect(A.ctx.destination);
+      Object.assign(A, { an, elv: v, srcNode: sn, buf: new Uint8Array(an.frequencyBinCount), zero: 0 });
+    }
+    if (A.ctx.state !== 'running') { try { A.ctx.resume(); } catch (_) {} }
+  } else return { e: A.why || 'off' };
   A.an.getByteFrequencyData(A.buf);
-  const b = A.buf, band = (lo, hi) => { let m = 0; for (let i = lo; i < hi && i < b.length; i++) m += b[i]; return m / Math.max(1, hi - lo) / 255; };
-  const g = [1, 1.1, 1.4, 2.2]; return [band(0, 2), band(2, 6), band(6, 16), band(16, 48)].map((x, i) => Math.round(Math.min(1, x * g[i]) * 100) / 100);
-} catch (e) { return null; } })()`;
+  const b = A.buf; let sum = 0; for (let i = 0; i < b.length; i++) sum += b[i];
+  const loud = !v.muted && v.volume > 0.01;
+  if (sum === 0 && loud) { if (++A.zero > 60) { if (A.mode === 'cap') { A.zero = 0; return { e: 'silent' }; } A.mode = 'off'; A.why = 'el-silent'; return { e: 'el-silent', reload: 1 }; } }
+  else A.zero = 0;
+  // 4칸: 저음 · 중저음 · 중음 · 고음 (주파수 칸 하나 ≈ 94Hz)
+  const band = (lo, hi) => { let m = 0, n = 0; for (let i = lo; i < hi && i < b.length; i++) { m += b[i]; n++; } return n ? m / n / 255 : 0; };
+  const raw = [band(1, 4), band(4, 12), band(12, 40), band(40, 120)];
+  // 노래마다 소리 크기가 달라서, 최근 최댓값 기준으로 맞춘다 (막대가 늘 꽉 차거나 늘 바닥이지 않게)
+  // 평균보다 튀는 만큼(박자) 크게 보여 준다
+  A.pk = A.pk || [0.3, 0.3, 0.3, 0.3]; A.av = A.av || raw.slice();
+  return raw.map((x, i) => { A.pk[i] = Math.max(x, A.pk[i] * 0.993, 0.08); A.av[i] = A.av[i] * 0.85 + x * 0.15; const base = A.av[i] * 0.7, y = (x - base) / Math.max(0.04, A.pk[i] - base); return Math.round(Math.min(1, Math.max(0.08, y)) * 100) / 100; });
+} catch (e) { return { e: 'err:' + String(e && e.message || e).slice(0, 60) }; } })()`;
 function ytPoll() {
   clearInterval(ytTimer);
   ytTimer = setInterval(async () => {
@@ -256,8 +294,11 @@ function ytPoll() {
       // 10분 넘게 멈춰 있으면 유튜브 창을 닫아서 메모리를 돌려준다 (다시 ▶ 누르면 이어서 재생)
       if (st.playing || st.ad) ytIdleAt = 0; else if (!ytIdleAt) ytIdleAt = Date.now();
       else if (Date.now() - ytIdleAt > 10 * 60 * 1000) { ytIdleAt = 0; const keep = ytLast; yt.destroy(); ytLast = keep; send('yt-state', { sleep: true, t: keep ? keep.t : 0 }); return; }
+      // 재생 중인데 20초 넘게 시간이 안 움직이면(인터넷 끊김 등) 그 자리부터 다시 불러오기
+      if (!st.ad && !st.ended && !st.up && st.t > 1 && Math.abs(st.t - ytStallT) < 0.05) { if (!ytStallAt) ytStallAt = Date.now(); else if (Date.now() - ytStallAt > 20000 && ytLast) { ytStallAt = 0; let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); return; } }
+      else { ytStallAt = 0; ytStallT = st.t; }
       if (st.ad) { ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
-      else if (ytAdOn) { ytAdOn = false; await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v) { v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; } })()`, true); }
+      else if (ytAdOn) { ytAdOn = false; await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v) { v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; } window.__nvMutedAd = 0; })()`, true); }
       await yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true);
       if (st.ended && !st.ad) { if (ytEndedSent) return; ytEndedSent = true; }
       send('yt-state', st);
@@ -337,7 +378,10 @@ ipcMain.handle('yt-logout', async () => {
 ipcMain.handle('yt-cmd', async (_e, cmd, arg) => {
   if (cmd === 'eq') { // 음향 막대: 소리 크기만 읽어요. 소리 나가는 길은 건드리지 않아요 (captureStream은 복사본)
     if (!yt || yt.isDestroyed()) return null;
-    try { const r = await yt.webContents.executeJavaScript(YT_EQ, true); return Array.isArray(r) ? r : null; } catch (e) { return null; }
+    try { const r = await yt.webContents.executeJavaScript(YT_EQ(ytEqNoEl), true);
+      // 오디오 그래프에 연결했는데 무음이면 소리가 안 나는 상태 → 그 자리부터 다시 불러오고, 이 방법은 다시 안 쓴다
+      if (r && r.reload) { ytEqNoEl = true; const st = await yt.webContents.executeJavaScript(YT_STATE, true).catch(() => null); if (ytLast) { let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); if (st && st.t > 2) u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); } }
+      return Array.isArray(r) ? r : (r && r.e ? { e: String(r.e).slice(0, 80) } : null); } catch (e) { return { e: 'exec' }; }
   }
   if (cmd === 'stop') { if (yt && !yt.isDestroyed()) yt.destroy(); return; }
   if (cmd === 'vol') { ytVol = Math.min(1, Math.max(0, Number(arg) || 0)); }
@@ -348,7 +392,7 @@ ipcMain.handle('yt-cmd', async (_e, cmd, arg) => {
   }
   if (!yt || yt.isDestroyed()) return;
   const js = {
-    toggle: `(() => { const v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); } })()`,
+    toggle: `(() => { const v = document.querySelector('video'); if (v) { if (v.paused) { window.__nvUserPause = 0; v.play(); } else { window.__nvUserPause = 1; v.pause(); } } })()`,
     seek: `(() => { const v = document.querySelector('video'); if (v) v.currentTime = ${Math.max(0, Number(arg) || 0)}; })()`,
     vol: `(() => { window.__nvVol = ${Math.round(ytVol * 100)}; const p = document.getElementById('movie_player'); if (p && p.setVolume) p.setVolume(${Math.round(ytVol * 100)}); else { const v = document.querySelector('video'); if (v) v.volume = ${ytVol}; } })()`,
   }[cmd];
