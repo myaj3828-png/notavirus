@@ -173,11 +173,13 @@ ipcMain.handle('win-state', () => ({ max: !!(win && win.isMaximized()) }));
 // ── 유튜브를 프로그램 안에서 재생 ─────────────────────────────────────
 // 보이지 않는 창에서 유튜브 페이지를 열고, 그 안의 영상만 조종한다.
 let yt = null, ytTimer = null, ytVol = 0.7, ytEndedSent = false, ytIsList = false, ytLast = null, ytIdleAt = 0;
+let ytLog = [];
+function ytL(m) { ytLog.push(new Date().toTimeString().slice(0, 8) + ' [앱] ' + m); if (ytLog.length > 80) ytLog.shift(); }
 let ytBlockOn = false, ytEqNoEl = true, ytStallAt = 0, ytStallT = -1;
 function ytBlockImages() {
   if (ytBlockOn) return; ytBlockOn = true;
   try {
-    session.defaultSession.webRequest.onBeforeRequest({ urls: ['*://i.ytimg.com/*', '*://*.ggpht.com/*', '*://i9.ytimg.com/*', '*://*.doubleclick.net/*', '*://*.googlesyndication.com/*', '*://*.googleadservices.com/*', '*://www.youtube.com/pagead/*', '*://www.youtube.com/api/stats/ads*', '*://www.youtube.com/ptracking*'] }, (d, cb) => {
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ['*://i.ytimg.com/*', '*://*.ggpht.com/*', '*://i9.ytimg.com/*'] }, (d, cb) => {
       cb({ cancel: !!(yt && !yt.isDestroyed() && d.webContentsId === yt.webContents.id) });
     });
   } catch (e) {}
@@ -194,40 +196,42 @@ function ytWin() {
 }
 const YT_STATE = `(() => { const v = document.querySelector('video'); if (!v) return null;
   return { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, playing: !v.paused && !v.ended && !window.__nvEnded, ended: (window.__nvList ? false : v.ended) || !!window.__nvEnded,
-           title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('.ad-showing'), up: !!window.__nvUserPause, rs: v.readyState }; })()`;
+           title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('#movie_player.ad-showing'), up: !!window.__nvUserPause, rs: v.readyState, mu: v.muted, vol: Math.round(v.volume * 100), lg: (window.__nvLog || []).splice(0) }; })()`;
 
 // 유튜브 창 안에서 계속 지켜보는 작은 도우미: 광고 즉시 음소거 · 추천곡 자동재생 막기 · 음량은 플레이어 기능으로
 const YT_GUARD = (vol, isList, want) => `(() => { try {
   const W = window; W.__nvVol = ${Math.round(vol * 100)}; W.__nvList = ${isList ? 'true' : 'false'}; W.__nvWant = ${JSON.stringify(want || '')};
   if (W.__nvGuard) return; W.__nvGuard = 1; W.__nvEnded = 0; W.__nvDur = {}; W.__nvOddPause = 0;
+  const L = (m) => { try { const v = document.querySelector('video'); (W.__nvLog = W.__nvLog || []).push(new Date().toTimeString().slice(0, 8) + ' ' + m + ' @' + (v ? v.currentTime.toFixed(1) + '/' + (isFinite(v.duration) ? v.duration.toFixed(0) : '?') : '-')); if (W.__nvLog.length > 40) W.__nvLog.shift(); } catch (_) {} }; W.__nvL = L;
   const vidNow = () => { try { return new URL(location.href).searchParams.get('v') || ''; } catch (_) { return ''; } };
   const tick = () => { try {
     const p = document.getElementById('movie_player'), v = document.querySelector('video'); if (!v) return;
     // "계속 보고 계신가요?" 창이 뜨면 자동으로 [예] → 재생이 멈추지 않게
     const cf = document.querySelector('yt-confirm-dialog-renderer #confirm-button button, yt-confirm-dialog-renderer #confirm-button, ytmusic-you-there-renderer button');
-    if (cf && cf.offsetParent !== null) { try { cf.click(); } catch (_) {} if (v.paused && !W.__nvUserPause && !W.__nvEnded) { try { v.play(); } catch (_) {} } }
-    const ad = !!(p && p.classList && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'))) || !!document.querySelector('#movie_player.ad-showing,#movie_player.ad-interrupting');
+    if (cf && cf.offsetParent !== null) { L('still-watching'); try { cf.click(); } catch (_) {} if (v.paused && !W.__nvUserPause && !W.__nvEnded) { try { v.play(); } catch (_) {} } }
+    const ad = !!(p && p.classList && p.classList.contains('ad-showing'));
     const vid = vidNow();
     try { const E = W.__nvEq; if (E && E.elv && E.ctx && E.ctx.state === 'suspended') E.ctx.resume(); } catch (_) {}
-    if (ad) { if (!v.muted) { v.muted = true; W.__nvMutedAd = 1; } try { if (v.playbackRate < 16) v.playbackRate = 16; } catch (_) {}
+    if (ad) { if (!W.__nvAdNow) { W.__nvAdNow = 1; L('ad-start'); } if (!v.muted) { v.muted = true; W.__nvMutedAd = 1; } try { if (v.playbackRate < 16) v.playbackRate = 16; } catch (_) {}
       // 끝으로 건너뛰기는 '진짜 짧은 광고 영상'일 때만 (노래 길이와 다르고 75초 이하) — 노래가 통째로 넘어가는 일 막기
       const known = W.__nvDur[vid] || 0, d = v.duration;
       if (isFinite(d) && d > 0 && d <= 75 && (!known || Math.abs(d - known) > 2) && v.currentTime < d - 0.3) { try { v.currentTime = d - 0.1; } catch (_) {} }
       const b = document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,button[class*="skip-button"]'); if (b) b.click();
       return; }
-    if (W.__nvMutedAd || v.muted) { W.__nvMutedAd = 0; v.muted = false; try { p && p.unMute && p.unMute(); } catch (_) {} }
+    if (W.__nvAdNow) { W.__nvAdNow = 0; L('ad-end'); }
+    if (W.__nvMutedAd || v.muted) { if (v.muted && !W.__nvMutedAd) L('unmute'); W.__nvMutedAd = 0; v.muted = false; try { p && p.unMute && p.unMute(); } catch (_) {} }
     if (v.playbackRate > 2) v.playbackRate = 1;
     // 내가 멈춘 게 아닌데 멈춰 있으면(유튜브가 혼자 멈춤) 잠깐 뒤 다시 재생
     if (!v.paused) { W.__nvPlayed = 1; W.__nvOddPause = 0; }
-    else if (W.__nvPlayed && !W.__nvUserPause && !W.__nvEnded && !v.ended && !(isFinite(v.duration) && v.currentTime >= v.duration - 0.5)) { if (++W.__nvOddPause >= 14) { W.__nvOddPause = 0; try { v.play(); } catch (_) {} } }
+    else if (W.__nvPlayed && !W.__nvUserPause && !W.__nvEnded && !v.ended && !(isFinite(v.duration) && v.currentTime >= v.duration - 0.5)) { if (++W.__nvOddPause >= 14) { W.__nvOddPause = 0; L('odd-pause-resume'); try { v.play(); } catch (_) {} } }
     if (vid && isFinite(v.duration) && v.duration > 1) W.__nvDur[vid] = v.duration;
     if (p && p.getVolume && p.setVolume) { if (Math.abs(p.getVolume() - W.__nvVol) > 1) p.setVolume(W.__nvVol); if (p.isMuted && p.isMuted() && !v.muted) p.unMute(); }
     const t = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]'); if (t) t.click();
     // 끝났는지는 플레이어가 알려 주는 시간으로 (광고가 끼어 있어도 노래 시간 기준)
-    let ct = v.currentTime, du = v.duration; try { if (p && p.getCurrentTime && p.getDuration) { const a = p.getCurrentTime(), b2 = p.getDuration(); if (isFinite(a) && isFinite(b2) && b2 > 1) { ct = a; du = b2; } } } catch (_) {}
-    if (!W.__nvList) { if (W.__nvWant && vid && vid !== W.__nvWant && !W.__nvEnded) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} }
-      if (!W.__nvEnded && isFinite(du) && du > 1 && ct >= du - 0.4 && !v.paused) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} } }
-    else { let u; try { u = new URL(location.href); } catch (_) {} if (u && !u.searchParams.get('list') && vid && !W.__nvEnded) { W.__nvEnded = 1; try { v.pause(); } catch (_) {} } }
+    let apiEnd = true; try { if (p && p.getCurrentTime && p.getDuration) { const a = p.getCurrentTime(), b2 = p.getDuration(); if (isFinite(a) && isFinite(b2) && b2 > 1) apiEnd = a >= b2 - 1.5; } } catch (_) {}
+    if (!W.__nvList) { if (W.__nvWant && vid && vid !== W.__nvWant && !W.__nvEnded) { W.__nvEnded = 1; L('other-video ' + vid); try { v.pause(); } catch (_) {} }
+      if (!W.__nvEnded && isFinite(v.duration) && v.duration > 1 && v.currentTime >= v.duration - 0.4 && apiEnd && !v.paused) { W.__nvEnded = 1; L('end'); try { v.pause(); } catch (_) {} } }
+    else { let u; try { u = new URL(location.href); } catch (_) {} if (u && !u.searchParams.get('list') && vid && !W.__nvEnded) { W.__nvEnded = 1; L('list-left'); try { v.pause(); } catch (_) {} } }
   } catch (_) {} };
   setInterval(tick, 150); document.addEventListener('playing', tick, true); document.addEventListener('loadeddata', tick, true);
 } catch (_) {} })()`;
@@ -288,19 +292,20 @@ function ytPoll() {
     try {
       const st = await yt.webContents.executeJavaScript(YT_STATE, true);
       if (!st) return;
+      if (st.lg && st.lg.length) { ytLog.push(...st.lg); while (ytLog.length > 80) ytLog.shift(); } st.lg = ytLog.slice(-80);
       if (ytLast) { ytLast.t = st.t; try { const u = yt.webContents.getURL(); if (/[?&]v=/.test(u)) ytLast.url = u; } catch (e) {} }
       // 소리만 들으면 되니까 화질을 제일 낮게 (메모리 · CPU 절약)
       if (!st.ad) await yt.webContents.executeJavaScript(`(() => { const p = document.getElementById('movie_player'); if (p && p.setPlaybackQualityRange && p.getPlaybackQuality && p.getPlaybackQuality() !== 'tiny') { try { p.setPlaybackQualityRange('tiny', 'tiny'); p.setPlaybackQuality && p.setPlaybackQuality('tiny'); } catch (_) {} } })()`, true);
       // 10분 넘게 멈춰 있으면 유튜브 창을 닫아서 메모리를 돌려준다 (다시 ▶ 누르면 이어서 재생)
       if (st.playing || st.ad) ytIdleAt = 0; else if (!ytIdleAt) ytIdleAt = Date.now();
-      else if (Date.now() - ytIdleAt > 10 * 60 * 1000) { ytIdleAt = 0; const keep = ytLast; yt.destroy(); ytLast = keep; send('yt-state', { sleep: true, t: keep ? keep.t : 0 }); return; }
+      else if (Date.now() - ytIdleAt > 10 * 60 * 1000) { ytIdleAt = 0; ytL('idle-sleep'); const keep = ytLast; yt.destroy(); ytLast = keep; send('yt-state', { sleep: true, t: keep ? keep.t : 0 }); return; }
       // 재생 중인데 20초 넘게 시간이 안 움직이면(인터넷 끊김 등) 그 자리부터 다시 불러오기
-      if (!st.ad && !st.ended && !st.up && st.t > 1 && Math.abs(st.t - ytStallT) < 0.05) { if (!ytStallAt) ytStallAt = Date.now(); else if (Date.now() - ytStallAt > 20000 && ytLast) { ytStallAt = 0; let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); return; } }
+      if (!st.ad && !st.ended && !st.up && st.t > 1 && Math.abs(st.t - ytStallT) < 0.05) { if (!ytStallAt) ytStallAt = Date.now(); else if (Date.now() - ytStallAt > 20000 && ytLast) { ytStallAt = 0; ytL('stall-reload rs=' + st.rs); let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); return; } }
       else { ytStallAt = 0; ytStallT = st.t; }
       if (st.ad) { ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
       else if (ytAdOn) { ytAdOn = false; await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v) { v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; } window.__nvMutedAd = 0; })()`, true); }
       await yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true);
-      if (st.ended && !st.ad) { if (ytEndedSent) return; ytEndedSent = true; }
+      if (st.ended && !st.ad) { if (ytEndedSent) return; ytEndedSent = true; ytL('ended-sent'); }
       send('yt-state', st);
     } catch (e) { /* 페이지 바뀌는 중 */ }
   }, 400);
@@ -331,7 +336,7 @@ ipcMain.handle('yt-list', async (_e, id) => {
     return out.length ? { title: String(title).slice(0, 40), items: out } : null;
   } catch (err) { return null; }
 });
-ipcMain.handle('yt-play', (_e, url) => {
+ipcMain.handle('yt-play', (_e, url) => { ytL('play ' + String(url).slice(-40));
   url = String(url || '');
   if (!/^https:\/\/(www\.)?youtube\.com\/(watch|playlist)\?/.test(url)) return false;
   ytIsList = /[?&]list=/.test(url) && !/[?&]v=/.test(url);
