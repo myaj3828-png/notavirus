@@ -191,11 +191,13 @@ function ytOpen(watchUrl, t) {
 let ytEmbedOn = false;
 let ytBlockOn = false, ytEqNoEl = true, ytStallAt = 0, ytStallT = -1;
 // 유튜브 창: 그림을 막지 않고(유튜브가 이상하게 봄), 잘 되는 다른 프로그램과 똑같이 크롬 표준 UA · Referer · Origin 을 붙인다
+const YT_PART = 'persist:ytplay2';
+const ytSes = () => session.fromPartition(YT_PART);
 const YT_UA = (() => { const mj = String(process.versions.chrome || '142').split('.')[0]; const os = process.platform === 'darwin' ? 'Macintosh; Intel Mac OS X 10_15_7' : 'Windows NT 10.0; Win64; x64'; return 'Mozilla/5.0 (' + os + ') AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + mj + '.0.0.0 Safari/537.36'; })();
 function ytBlockImages() {
   if (ytBlockOn) return; ytBlockOn = true;
   try {
-    session.defaultSession.webRequest.onBeforeSendHeaders((d, cb) => {
+    ytSes().webRequest.onBeforeSendHeaders((d, cb) => {
       const h = d.requestHeaders;
       if (yt && !yt.isDestroyed() && d.webContentsId === yt.webContents.id && (/^https:\/\/(www\.)?youtube(-nocookie)?\.com/.test(d.url) || /googlevideo\.com/.test(d.url))) {
         h['Referer'] = 'https://www.youtube.com/'; h['Origin'] = 'https://www.youtube.com'; h['User-Agent'] = YT_UA;
@@ -209,7 +211,7 @@ function ytWin() {
   // 진짜로 '띄운' 창이지만 완전히 투명 + 클릭 통과 + 포커스 안 받음. 숨긴 창(show:false)은 유튜브가 진짜 브라우저로 안 믿어서 40초만 틀어 줬음
   let wa = { x: 0, y: 0, width: 1280, height: 720 }; try { wa = require('electron').screen.getPrimaryDisplay().workArea; } catch (e) {}
   yt = new BrowserWindow({ show: false, width: 400, height: 240, x: wa.x + wa.width - 410, y: wa.y + wa.height - 250, frame: false, skipTaskbar: true, focusable: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, title: '',
-    webPreferences: { backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true } });
+    webPreferences: { partition: YT_PART, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true } });
   try { yt.setOpacity(0); yt.setIgnoreMouseEvents(true); yt.setVisibleOnAllWorkspaces && yt.setVisibleOnAllWorkspaces(false); } catch (e) {}
   try { yt.showInactive(); yt.setOpacity(0); } catch (e) {}
   try { if (win && !win.isDestroyed()) win.moveTop(); } catch (e) {}
@@ -217,7 +219,7 @@ function ytWin() {
   yt.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   yt.webContents.setAudioMuted(false);
   // 안 보이는 창이라 화면 그리기를 아끼고, 댓글·추천 영상 같은 무거운 부분은 숨긴다
-  yt.webContents.on('dom-ready', () => { try { yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true).catch(() => {}); } catch (e) {} try { yt.webContents.insertCSS('#secondary,#comments,#related,ytd-watch-next-secondary-results-renderer,#masthead-container,ytd-merch-shelf-renderer,#chat,ytd-live-chat-frame{display:none!important}'); } catch (e) {} });
+  yt.webContents.on('dom-ready', () => { try { yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true).catch(() => {}); } catch (e) {} });
   yt.on('closed', () => { yt = null; ytAdOn = false; clearInterval(ytTimer); ytTimer = null; });
   return yt;
 }
@@ -391,7 +393,7 @@ ipcMain.handle('yt-play', (_e, url) => { ytL('play ' + String(url).slice(-40) + 
 });
 // ── 유튜브 로그인 (프리미엄이면 광고 없이) ───────────────────────────
 async function ytLoggedIn() {
-  try { const c = await session.defaultSession.cookies.get({ url: 'https://www.youtube.com', name: 'SAPISID' }); return c.length > 0; }
+  try { const c = await ytSes().cookies.get({ url: 'https://www.youtube.com', name: 'SAPISID' }); return c.length > 0; }
   catch (e) { return false; }
 }
 let loginWin = null;
@@ -399,7 +401,7 @@ ipcMain.handle('yt-login-state', () => ytLoggedIn());
 ipcMain.handle('yt-login', () => {
   if (loginWin && !loginWin.isDestroyed()) { loginWin.focus(); return; }
   loginWin = new BrowserWindow({ width: 520, height: 720, parent: win || undefined, title: '유튜브 로그인', autoHideMenuBar: true,
-    icon: path.join(ctx.bundledDir, 'icon.png'), webPreferences: { contextIsolation: true, sandbox: true } });
+    icon: path.join(ctx.bundledDir, 'icon.png'), webPreferences: { partition: YT_PART, contextIsolation: true, sandbox: true } });
   loginWin.webContents.setWindowOpenHandler(({ url }) => { loginWin.loadURL(url); return { action: 'deny' }; });
   loginWin.loadURL('https://accounts.google.com/ServiceLogin?service=youtube&continue=' + encodeURIComponent('https://www.youtube.com/'));
   const check = async (_e, url) => {
@@ -413,10 +415,10 @@ ipcMain.handle('yt-login', () => {
   loginWin.on('closed', () => { loginWin = null; });
 });
 ipcMain.handle('yt-logout', async () => {
-  await session.defaultSession.clearStorageData({ origins: ['https://www.youtube.com', 'https://youtube.com', 'https://accounts.google.com', 'https://www.google.com', 'https://google.com', 'https://accounts.youtube.com'] });
+  await ytSes().clearStorageData({ origins: ['https://www.youtube.com', 'https://youtube.com', 'https://accounts.google.com', 'https://www.google.com', 'https://google.com', 'https://accounts.youtube.com'] });
   for (const dom of ['.youtube.com', '.google.com']) {
-    const cs = await session.defaultSession.cookies.get({ domain: dom });
-    for (const c of cs) { try { await session.defaultSession.cookies.remove((c.secure ? 'https://' : 'http://') + c.domain.replace(/^\./, '') + c.path, c.name); } catch (e) {} }
+    const cs = await ytSes().cookies.get({ domain: dom });
+    for (const c of cs) { try { await ytSes().cookies.remove((c.secure ? 'https://' : 'http://') + c.domain.replace(/^\./, '') + c.path, c.name); } catch (e) {} }
   }
   if (yt && !yt.isDestroyed()) yt.destroy();
   send('yt-login', false);
