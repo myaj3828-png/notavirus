@@ -175,6 +175,7 @@ ipcMain.handle('win-state', () => ({ max: !!(win && win.isMaximized()) }));
 let yt = null, ytTimer = null, ytVol = 0.7, ytEndedSent = false, ytIsList = false, ytLast = null, ytIdleAt = 0;
 let ytLog = [];
 function ytL(m) { ytLog.push(new Date().toTimeString().slice(0, 8) + ' [앱] ' + m); if (ytLog.length > 80) ytLog.shift(); }
+let ytStallN = 0;
 let ytBlockOn = false, ytEqNoEl = true, ytStallAt = 0, ytStallT = -1;
 function ytBlockImages() {
   if (ytBlockOn) return; ytBlockOn = true;
@@ -212,10 +213,8 @@ const YT_GUARD = (vol, isList, want) => `(() => { try {
     const ad = !!(p && p.classList && p.classList.contains('ad-showing'));
     const vid = vidNow();
     try { const E = W.__nvEq; if (E && E.elv && E.ctx && E.ctx.state === 'suspended') E.ctx.resume(); } catch (_) {}
-    if (ad) { if (!W.__nvAdNow) { W.__nvAdNow = 1; L('ad-start'); } if (!v.muted) { v.muted = true; W.__nvMutedAd = 1; } try { if (v.playbackRate < 16) v.playbackRate = 16; } catch (_) {}
-      // 끝으로 건너뛰기는 '진짜 짧은 광고 영상'일 때만 (노래 길이와 다르고 75초 이하) — 노래가 통째로 넘어가는 일 막기
-      const known = W.__nvDur[vid] || 0, d = v.duration;
-      if (isFinite(d) && d > 0 && d <= 75 && (!known || Math.abs(d - known) > 2) && v.currentTime < d - 0.3) { try { v.currentTime = d - 0.1; } catch (_) {} }
+    if (ad) { if (!W.__nvAdNow) { W.__nvAdNow = 1; L('ad-start'); } if (!v.muted) { v.muted = true; W.__nvMutedAd = 1; }
+      // 광고는 소리만 끄고 [건너뛰기]가 뜨면 누른다. 빨리 감기·끝으로 넘기기를 하면 유튜브가 본편을 안 틀어 줌
       const b = document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,button[class*="skip-button"]'); if (b) b.click();
       return; }
     if (W.__nvAdNow) { W.__nvAdNow = 0; L('ad-end'); }
@@ -249,14 +248,16 @@ const YT_EQ = (noEl) => `(() => { try {
   let A = W.__nvEq || (W.__nvEq = { mode: 'cap', zero: 0, tries: 0 });
   const mk = () => { if (!A.ctx || A.ctx.state === 'closed') { A.ctx = new AudioContext(); } const an = A.ctx.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.5; an.minDecibels = -90; an.maxDecibels = -20; return an; };
   if (A.ctx && A.ctx.state === 'suspended') { try { A.ctx.resume(); } catch (_) {} }
+  if (A.mode === 'off' && A.why !== 'cap-security' && v.currentSrc && A.offSrc !== v.currentSrc && !(document.getElementById('movie_player') || { classList: { contains: () => false } }).classList.contains('ad-showing')) { A.mode = 'cap'; A.tries = 0; }
   if (A.mode === 'cap') {
     const stale = !A.an || A.v !== v || A.src !== v.currentSrc || !A.tr || A.tr.readyState === 'ended';
     if (stale) {
-      if (++A.tries > 8) { A.mode = ${noEl ? "'off'" : "'el'"}; A.why = 'cap-fail'; A.tries = 0; return { e: 'cap-fail' }; }
+      if (v.readyState < 3 || !(v.currentTime > 0.5)) return { e: 'loading' };
+      if (++A.tries > 12) { A.mode = 'off'; A.why = 'cap-fail:' + (A.last || '?'); A.offSrc = v.currentSrc; A.tries = 0; return { e: A.why }; }
       if (typeof v.captureStream !== 'function') { A.mode = ${noEl ? "'off'" : "'el'"}; A.why = 'no-capture'; return { e: 'no-capture' }; }
       try { if (A.srcNode) A.srcNode.disconnect(); } catch (_) {}
-      let ms; try { ms = v.captureStream(); } catch (er) { if (/secur|cross|origin/i.test(String(er && (er.name + er.message)))) { A.mode = 'off'; A.why = 'cap-security'; } return { e: 'cap-throw:' + String(er && er.name) }; }
-      const tr = ms.getAudioTracks()[0]; if (!tr) return { e: 'no-track' };
+      let ms; try { ms = v.captureStream(); } catch (er) { if (/secur|cross|origin/i.test(String(er && (er.name + er.message)))) { A.mode = 'off'; A.why = 'cap-security'; } A.last = 'throw-' + String(er && er.name); return { e: 'cap-throw:' + String(er && er.name) }; }
+      const tr = ms.getAudioTracks()[0]; if (!tr) { A.last = 'no-track'; return { e: 'no-track' }; }
       const an = mk(); A.srcNode = A.ctx.createMediaStreamSource(new MediaStream([tr])); A.srcNode.connect(an);
       Object.assign(A, { an, tr, v, src: v.currentSrc, buf: new Uint8Array(an.frequencyBinCount), zero: 0 });
     }
@@ -300,7 +301,7 @@ function ytPoll() {
       if (st.playing || st.ad) ytIdleAt = 0; else if (!ytIdleAt) ytIdleAt = Date.now();
       else if (Date.now() - ytIdleAt > 10 * 60 * 1000) { ytIdleAt = 0; ytL('idle-sleep'); const keep = ytLast; yt.destroy(); ytLast = keep; send('yt-state', { sleep: true, t: keep ? keep.t : 0 }); return; }
       // 재생 중인데 20초 넘게 시간이 안 움직이면(인터넷 끊김 등) 그 자리부터 다시 불러오기
-      if (!st.ad && !st.ended && !st.up && st.t > 1 && Math.abs(st.t - ytStallT) < 0.05) { if (!ytStallAt) ytStallAt = Date.now(); else if (Date.now() - ytStallAt > 20000 && ytLast) { ytStallAt = 0; ytL('stall-reload rs=' + st.rs); let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); return; } }
+      if (!st.ad && !st.ended && !st.up && Math.abs(st.t - ytStallT) < 0.05) { if (!ytStallAt) ytStallAt = Date.now(); else if (Date.now() - ytStallAt > (st.t > 1 ? 20000 : 15000) && ytLast) { ytStallAt = 0; if (++ytStallN > 2) { ytL('stuck-skip'); ytStallN = 0; ytEndedSent = true; st.ended = true; st.lg = ytLog.slice(-80); send('yt-state', st); return; } ytL('stall-reload rs=' + st.rs + ' n=' + ytStallN); let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); if (st.t > 1) u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); return; } }
       else { ytStallAt = 0; ytStallT = st.t; }
       if (st.ad) { ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
       else if (ytAdOn) { ytAdOn = false; await yt.webContents.executeJavaScript(`(() => { const v = document.querySelector('video'); if (v) { v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; } window.__nvMutedAd = 0; })()`, true); }
@@ -336,7 +337,7 @@ ipcMain.handle('yt-list', async (_e, id) => {
     return out.length ? { title: String(title).slice(0, 40), items: out } : null;
   } catch (err) { return null; }
 });
-ipcMain.handle('yt-play', (_e, url) => { ytL('play ' + String(url).slice(-40));
+ipcMain.handle('yt-play', (_e, url) => { ytL('play ' + String(url).slice(-40)); ytStallN = 0; ytStallAt = 0; ytStallT = -1;
   url = String(url || '');
   if (!/^https:\/\/(www\.)?youtube\.com\/(watch|playlist)\?/.test(url)) return false;
   ytIsList = /[?&]list=/.test(url) && !/[?&]v=/.test(url);
