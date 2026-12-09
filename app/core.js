@@ -190,11 +190,17 @@ function ytOpen(watchUrl, t) {
 }
 let ytEmbedOn = false;
 let ytBlockOn = false, ytEqNoEl = true, ytStallAt = 0, ytStallT = -1;
+// 유튜브 창: 그림을 막지 않고(유튜브가 이상하게 봄), 잘 되는 다른 프로그램과 똑같이 크롬 표준 UA · Referer · Origin 을 붙인다
+const YT_UA = (() => { const mj = String(process.versions.chrome || '142').split('.')[0]; const os = process.platform === 'darwin' ? 'Macintosh; Intel Mac OS X 10_15_7' : 'Windows NT 10.0; Win64; x64'; return 'Mozilla/5.0 (' + os + ') AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + mj + '.0.0.0 Safari/537.36'; })();
 function ytBlockImages() {
   if (ytBlockOn) return; ytBlockOn = true;
   try {
-    session.defaultSession.webRequest.onBeforeRequest({ urls: ['*://i.ytimg.com/*', '*://*.ggpht.com/*', '*://i9.ytimg.com/*'] }, (d, cb) => {
-      cb({ cancel: !!(yt && !yt.isDestroyed() && d.webContentsId === yt.webContents.id) });
+    session.defaultSession.webRequest.onBeforeSendHeaders((d, cb) => {
+      const h = d.requestHeaders;
+      if (yt && !yt.isDestroyed() && d.webContentsId === yt.webContents.id && (/^https:\/\/(www\.)?youtube(-nocookie)?\.com/.test(d.url) || /googlevideo\.com/.test(d.url))) {
+        h['Referer'] = 'https://www.youtube.com/'; h['Origin'] = 'https://www.youtube.com'; h['User-Agent'] = YT_UA;
+      }
+      cb({ requestHeaders: h });
     });
   } catch (e) {}
 }
@@ -207,6 +213,7 @@ function ytWin() {
   try { yt.setOpacity(0); yt.setIgnoreMouseEvents(true); yt.setVisibleOnAllWorkspaces && yt.setVisibleOnAllWorkspaces(false); } catch (e) {}
   try { yt.showInactive(); yt.setOpacity(0); } catch (e) {}
   try { if (win && !win.isDestroyed()) win.moveTop(); } catch (e) {}
+  try { yt.webContents.setUserAgent(YT_UA); } catch (e) {}
   yt.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   yt.webContents.setAudioMuted(false);
   // 안 보이는 창이라 화면 그리기를 아끼고, 댓글·추천 영상 같은 무거운 부분은 숨긴다
@@ -371,7 +378,7 @@ ipcMain.handle('yt-list', async (_e, id) => {
     return out.length ? { title: String(title).slice(0, 40), items: out } : null;
   } catch (err) { return null; }
 });
-ipcMain.handle('yt-play', (_e, url) => { ytL('play ' + String(url).slice(-40)); ytStallN = 0; ytErrN = 0; ytStallAt = 0; ytStallT = -1;
+ipcMain.handle('yt-play', (_e, url) => { ytL('play ' + String(url).slice(-40) + ' · 엔진 ' + process.versions.electron + '/' + String(process.versions.chrome).split('.')[0]); ytStallN = 0; ytErrN = 0; ytStallAt = 0; ytStallT = -1;
   url = String(url || '');
   if (!/^https:\/\/(www\.)?youtube\.com\/(watch|playlist)\?/.test(url)) return false;
   ytIsList = /[?&]list=/.test(url) && !/[?&]v=/.test(url);
