@@ -180,7 +180,7 @@ const ytNoEmbed = new Set();
 function ytParts(u) { const v = (String(u).match(/[?&]v=([\w-]{11})/) || [])[1] || ''; const l = (String(u).match(/[?&]list=([\w-]+)/) || [])[1] || ''; return { v, l }; }
 function ytOpen(watchUrl, t) {
   const { v, l } = ytParts(watchUrl); const st = t > 2 ? Math.floor(t) : 0; const key = v || l;
-  if (!ytNoEmbed.has(key) && (v || l)) {
+  if (false && !ytNoEmbed.has(key) && (v || l)) {
     let u = 'https://www.youtube.com/embed/' + (v || 'videoseries') + '?autoplay=1&rel=0&playsinline=1&enablejsapi=1&iv_load_policy=3' + (l ? '&list=' + l : '') + (st ? '&start=' + st : '');
     ytEmbedOn = true; ytL('open embed ' + (v || l) + (st ? ' @' + st : ''));
     ytWin().loadURL(u, { httpReferrer: 'https://myaj3828-png.github.io/' }); return;
@@ -200,14 +200,18 @@ function ytBlockImages() {
 }
 function ytWin() {
   if (yt && !yt.isDestroyed()) return yt;
-  yt = new BrowserWindow({ show: false, width: 960, height: 540, webPreferences: { offscreen: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true } });
-  // 화면 밖에서 그리는 창: 유튜브 입장에선 '보이는 탭'이라 재생 확인(봇 검사)이 일반 브라우저처럼 돌아감. 그리는 건 초당 10번만
-  try { yt.webContents.setFrameRate(10); } catch (e) {}
+  // 진짜로 '띄운' 창이지만 완전히 투명 + 클릭 통과 + 포커스 안 받음. 숨긴 창(show:false)은 유튜브가 진짜 브라우저로 안 믿어서 40초만 틀어 줬음
+  let wa = { x: 0, y: 0, width: 1280, height: 720 }; try { wa = require('electron').screen.getPrimaryDisplay().workArea; } catch (e) {}
+  yt = new BrowserWindow({ show: false, width: 400, height: 240, x: wa.x + wa.width - 410, y: wa.y + wa.height - 250, frame: false, skipTaskbar: true, focusable: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, title: '',
+    webPreferences: { backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true } });
+  try { yt.setOpacity(0); yt.setIgnoreMouseEvents(true); yt.setVisibleOnAllWorkspaces && yt.setVisibleOnAllWorkspaces(false); } catch (e) {}
+  try { yt.showInactive(); yt.setOpacity(0); } catch (e) {}
+  try { if (win && !win.isDestroyed()) win.moveTop(); } catch (e) {}
   yt.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   yt.webContents.setAudioMuted(false);
   // 안 보이는 창이라 화면 그리기를 아끼고, 댓글·추천 영상 같은 무거운 부분은 숨긴다
   yt.webContents.on('dom-ready', () => { try { yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true).catch(() => {}); } catch (e) {} try { yt.webContents.insertCSS('#secondary,#comments,#related,ytd-watch-next-secondary-results-renderer,#masthead-container,ytd-merch-shelf-renderer,#chat,ytd-live-chat-frame{display:none!important}'); } catch (e) {} });
-  yt.on('closed', () => { yt = null; clearInterval(ytTimer); ytTimer = null; });
+  yt.on('closed', () => { yt = null; ytAdOn = false; clearInterval(ytTimer); ytTimer = null; });
   return yt;
 }
 const YT_STATE = `(() => { const v = (document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video')||document.querySelector('video')); if (!v) return null;
@@ -239,12 +243,12 @@ const YT_GUARD = (vol, isList, want) => `(() => { try {
     const ad = !!(p && p.classList && p.classList.contains('ad-showing'));
     const vid = vidNow();
     try { const E = W.__nvEq; if (E && E.elv && E.ctx && E.ctx.state === 'suspended') E.ctx.resume(); } catch (_) {}
-    if (ad) { if (!W.__nvAdNow) { W.__nvAdNow = 1; L('ad-start'); } if (!v.muted) { v.muted = true; W.__nvMutedAd = 1; }
+    if (ad) { if (!W.__nvAdNow) { W.__nvAdNow = 1; L('ad-start'); }
       // 광고는 소리만 끄고 [건너뛰기]가 뜨면 누른다. 빨리 감기·끝으로 넘기기를 하면 유튜브가 본편을 안 틀어 줌
       const b = document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,button[class*="skip-button"]'); if (b) b.click();
       return; }
     if (W.__nvAdNow) { W.__nvAdNow = 0; L('ad-end'); }
-    if (W.__nvMutedAd || v.muted) { if (v.muted && !W.__nvMutedAd) L('unmute'); W.__nvMutedAd = 0; v.muted = false; try { p && p.unMute && p.unMute(); } catch (_) {} }
+    if (W.__nvMutedAd) { W.__nvMutedAd = 0; v.muted = false; try { p && p.unMute && p.unMute(); } catch (_) {} }
     if (v.playbackRate > 2) v.playbackRate = 1;
     // 내가 멈춘 게 아닌데 멈춰 있으면(유튜브가 혼자 멈춤) 잠깐 뒤 다시 재생
     if (!v.paused) { W.__nvPlayed = 1; W.__nvOddPause = 0; }
@@ -265,7 +269,6 @@ let ytWant = '';
 // 광고가 나오면 음소거 + 빨리 감기 + [건너뛰기] 자동 클릭
 let ytAdOn = false;
 const YT_SKIP_AD = `(() => { const v = (document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video')||document.querySelector('video'));
-  if (v) { v.muted = true; }
   const b = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, button[class*="skip-button"]'); if (b) b.click();
   const o = document.querySelector('.ytp-ad-overlay-close-button'); if (o) o.click(); })()`;
 // 음향 막대: 실제 소리 크기를 읽는다. 1) captureStream(소리 복사본) 2) 그게 무음이면 오디오 그래프에 연결
@@ -334,8 +337,8 @@ function ytPoll() {
         ytL('error-skip'); ytErrN = 0; ytEndedSent = true; st.ended = true; st.lg = ytLog.slice(-80); send('yt-state', st); return; }
       if (!st.ad && !st.ended && !st.up && Math.abs(st.t - ytStallT) < 0.05) { if (!ytStallAt) ytStallAt = Date.now(); else if (Date.now() - ytStallAt > (st.t > 1 ? 20000 : 15000) && ytLast) { ytStallAt = 0; if (++ytStallN > 2) { ytL('stuck-skip'); ytStallN = 0; ytEndedSent = true; st.ended = true; st.lg = ytLog.slice(-80); send('yt-state', st); return; } ytL('stall-reload rs=' + st.rs + ' n=' + ytStallN); ytEndedSent = false; ytOpen(ytLast.url, st.t > 1 ? st.t : 0); return; } }
       else { ytStallAt = 0; ytStallT = st.t; }
-      if (st.ad) { ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
-      else if (ytAdOn) { ytAdOn = false; await yt.webContents.executeJavaScript(`(() => { const v = (document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video')||document.querySelector('video')); if (v) { v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; } window.__nvMutedAd = 0; })()`, true); }
+      if (st.ad) { try { if (!yt.webContents.isAudioMuted()) yt.webContents.setAudioMuted(true); } catch (e) {} ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
+      else if (ytAdOn) { ytAdOn = false; try { yt.webContents.setAudioMuted(false); } catch (e) {} }
       await yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true);
       if (st.ended && !st.ad) { if (ytEndedSent) return; ytEndedSent = true; ytL('ended-sent'); }
       send('yt-state', st);
