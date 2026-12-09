@@ -395,6 +395,21 @@ ipcMain.handle('yt-list', async (_e, id) => {
     return out.length ? { title: String(title).slice(0, 40), items: out } : null;
   } catch (err) { return null; }
 });
+// ── 파일 고르기: 새 엔진에서 <input type=file> 이 골라도 반응이 없는 경우가 있어서, 프로그램이 직접 고르는 창을 띄우고 파일을 읽어 넘긴다
+ipcMain.handle('pick-files', async (e, o) => {
+  try {
+    const { dialog } = require('electron');
+    const acc = String((o && o.accept) || '').toLowerCase(), exts = [];
+    if (/image/.test(acc)) exts.push('png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp');
+    (acc.match(/\.[a-z0-9]+/g) || []).forEach(x => exts.push(x.slice(1)));
+    const parent = BrowserWindow.fromWebContents(e.sender) || win || undefined;
+    const r = await dialog.showOpenDialog(parent, { properties: ['openFile'].concat(o && o.multiple ? ['multiSelections'] : []), filters: exts.length ? [{ name: /image/.test(acc) ? '그림' : '파일', extensions: [...new Set(exts)] }, { name: '모든 파일', extensions: ['*'] }] : [] });
+    if (!r || r.canceled) return [];
+    const out = [];
+    for (const f of (r.filePaths || []).slice(0, 30)) { try { const st = fs.statSync(f); if (st.size > 40 * 1024 * 1024) continue; out.push({ name: path.basename(f), data: fs.readFileSync(f) }); } catch (_) {} }
+    return out;
+  } catch (err) { return null; }
+});
 ipcMain.handle('yt-play', (_e, url) => { ytL('play ' + String(url).slice(-40) + ' · 엔진 ' + process.versions.electron + '/' + String(process.versions.chrome).split('.')[0]); ytStallN = 0; ytErrN = 0; ytStallAt = 0; ytStallT = -1;
   url = String(url || '');
   if (!/^https:\/\/(www\.)?youtube\.com\/(watch|playlist)\?/.test(url)) return false;

@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('desk', {
   winState: () => ipcRenderer.invoke('win-state'),
   memInfo: () => ipcRenderer.invoke('mem-info'),
   onWinState(cb) { ipcRenderer.on('win-state', (_e, d) => { try { cb(d); } catch (err) {} }); },
+  // 파일 고르기 (프로그램이 직접 창을 띄워서 읽어 옴)
+  pickFiles: (o) => ipcRenderer.invoke('pick-files', o || {}),
   // 유튜브 재생
   ytPlay: (url) => ipcRenderer.invoke('yt-play', String(url || '')),
   ytTitle: (url) => ipcRenderer.invoke('yt-title', String(url || '')),
