@@ -1,7 +1,7 @@
 {
   "name": "notavirus-diary",
   "productName": "정말바이러스아닙니다",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "정말바이러스아닙니다 - 레트로 다이어리 달력",
   "main": "main.js",
   "author": "닌자타비",
@@ -13,7 +13,7 @@
     "dist:mac": "electron-builder --mac dir"
   },
   "devDependencies": {
-    "electron": "^33.2.1",
+    "electron": "39.8.5",
     "electron-builder": "^25.1.8"
   },
   "build": {
