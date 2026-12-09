@@ -176,6 +176,19 @@ let yt = null, ytTimer = null, ytVol = 0.7, ytEndedSent = false, ytIsList = fals
 let ytLog = [];
 function ytL(m) { ytLog.push(new Date().toTimeString().slice(0, 8) + ' [앱] ' + m); if (ytLog.length > 80) ytLog.shift(); }
 let ytStallN = 0, ytErrN = 0;
+const ytNoEmbed = new Set();
+function ytParts(u) { const v = (String(u).match(/[?&]v=([\w-]{11})/) || [])[1] || ''; const l = (String(u).match(/[?&]list=([\w-]+)/) || [])[1] || ''; return { v, l }; }
+function ytOpen(watchUrl, t) {
+  const { v, l } = ytParts(watchUrl); const st = t > 2 ? Math.floor(t) : 0; const key = v || l;
+  if (!ytNoEmbed.has(key) && (v || l)) {
+    let u = 'https://www.youtube.com/embed/' + (v || 'videoseries') + '?autoplay=1&rel=0&playsinline=1&enablejsapi=1&iv_load_policy=3' + (l ? '&list=' + l : '') + (st ? '&start=' + st : '');
+    ytEmbedOn = true; ytL('open embed ' + (v || l) + (st ? ' @' + st : ''));
+    ytWin().loadURL(u, { httpReferrer: 'https://myaj3828-png.github.io/' }); return;
+  }
+  ytEmbedOn = false; let u = String(watchUrl).replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); if (st) u += (u.includes('?') ? '&' : '?') + 't=' + st + 's';
+  ytL('open page ' + (v || l) + (st ? ' @' + st : '')); ytWin().loadURL(u);
+}
+let ytEmbedOn = false;
 let ytBlockOn = false, ytEqNoEl = true, ytStallAt = 0, ytStallT = -1;
 function ytBlockImages() {
   if (ytBlockOn) return; ytBlockOn = true;
@@ -199,7 +212,7 @@ function ytWin() {
 }
 const YT_STATE = `(() => { const v = (document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video')||document.querySelector('video')); if (!v) return null;
   return { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, playing: !v.paused && !v.ended && !window.__nvEnded, ended: (window.__nvList ? false : v.ended) || !!window.__nvEnded,
-           title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('#movie_player.ad-showing'), up: !!window.__nvUserPause, rs: v.readyState, mu: v.muted, vol: Math.round(v.volume * 100), er: !!window.__nvErr, gt: window.__nvGoodT || 0, lg: (window.__nvLog || []).splice(0) }; })()`;
+           title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('#movie_player.ad-showing'), up: !!window.__nvUserPause, rs: v.readyState, mu: v.muted, vol: Math.round(v.volume * 100), er: !!window.__nvErr, ec: window.__nvErrCode || 0, vi: (() => { try { const p = document.getElementById('movie_player'); return (p && p.getVideoData && p.getVideoData().video_id) || ''; } catch (_) { return ''; } })(), gt: window.__nvGoodT || 0, lg: (window.__nvLog || []).splice(0) }; })()`;
 
 // 유튜브 창 안에서 계속 지켜보는 작은 도우미: 광고 즉시 음소거 · 추천곡 자동재생 막기 · 음량은 플레이어 기능으로
 const YT_GUARD = (vol, isList, want) => `(() => { try {
@@ -214,7 +227,7 @@ const YT_GUARD = (vol, isList, want) => `(() => { try {
     v.addEventListener('error', () => { W.__nvErr = 1; } ); v.addEventListener('error', () => L('media-error ' + (v.error ? v.error.code + ' ' + (v.error.message || '').slice(0, 40) : '')));
     v.addEventListener('waiting', () => { W.__nvWaitAt = Date.now(); });
   };
-  try { const p0 = document.getElementById('movie_player'); if (p0 && p0.addEventListener) p0.addEventListener('onError', e => { W.__nvErr = 1; L('yt-error ' + e + (errTxt() ? ' ' + errTxt() : '')); }); } catch (_) {}
+  try { const p0 = document.getElementById('movie_player'); if (p0 && p0.addEventListener) p0.addEventListener('onError', e => { W.__nvErr = 1; W.__nvErrCode = +e || 0; L('yt-error ' + e + (errTxt() ? ' ' + errTxt() : '')); }); } catch (_) {}
   setInterval(() => { try { const v = (document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video')||document.querySelector('video')); if (v && !v.paused) L('hb ps=' + pst()); } catch (_) {} }, 30000);
   const vidNow = () => { try { return new URL(location.href).searchParams.get('v') || ''; } catch (_) { return ''; } };
   const tick = () => { try {
@@ -308,15 +321,18 @@ function ytPoll() {
       const st = await yt.webContents.executeJavaScript(YT_STATE, true);
       if (!st) return;
       if (st.lg && st.lg.length) { ytLog.push(...st.lg); while (ytLog.length > 80) ytLog.shift(); } st.lg = ytLog.slice(-80);
-      if (ytLast) { ytLast.t = st.t; try { const u = yt.webContents.getURL(); if (/[?&]v=/.test(u)) ytLast.url = u; } catch (e) {} }
+      if (ytLast) { ytLast.t = st.t; try { const u = yt.webContents.getURL(); if (/[?&]v=/.test(u)) ytLast.url = u; else if (st.vi && /^[\w-]{11}$/.test(st.vi) && !st.ad) { const { l } = ytParts(ytLast.url); ytLast.url = 'https://www.youtube.com/watch?v=' + st.vi + (l ? '&list=' + l : ''); } } catch (e) {} }
       // 소리만 들으면 되니까 화질을 제일 낮게 (메모리 · CPU 절약)
       if (!st.ad) await yt.webContents.executeJavaScript(`(() => { const p = document.getElementById('movie_player'); if (p && p.setPlaybackQualityRange && p.getPlaybackQuality && p.getPlaybackQuality() !== 'tiny') { try { p.setPlaybackQualityRange('tiny', 'tiny'); p.setPlaybackQuality && p.setPlaybackQuality('tiny'); } catch (_) {} } })()`, true);
       // 10분 넘게 멈춰 있으면 유튜브 창을 닫아서 메모리를 돌려준다 (다시 ▶ 누르면 이어서 재생)
       if (st.playing || st.ad) ytIdleAt = 0; else if (!ytIdleAt) ytIdleAt = Date.now();
       else if (Date.now() - ytIdleAt > 10 * 60 * 1000) { ytIdleAt = 0; ytL('idle-sleep'); const keep = ytLast; yt.destroy(); ytLast = keep; send('yt-state', { sleep: true, t: keep ? keep.t : 0 }); return; }
       // 재생 중인데 20초 넘게 시간이 안 움직이면(인터넷 끊김 등) 그 자리부터 다시 불러오기
-      if (st.er && ytLast) { if (++ytErrN <= 6) { ytL('error-reload at ' + Math.floor(st.gt) + 's n=' + ytErrN); let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); if (st.gt > 2) u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.gt) + 's'; ytEndedSent = false; ytStallAt = 0; yt.webContents.loadURL(u); return; } ytL('error-skip'); ytErrN = 0; ytEndedSent = true; st.ended = true; st.lg = ytLog.slice(-80); send('yt-state', st); return; }
-      if (!st.ad && !st.ended && !st.up && Math.abs(st.t - ytStallT) < 0.05) { if (!ytStallAt) ytStallAt = Date.now(); else if (Date.now() - ytStallAt > (st.t > 1 ? 20000 : 15000) && ytLast) { ytStallAt = 0; if (++ytStallN > 2) { ytL('stuck-skip'); ytStallN = 0; ytEndedSent = true; st.ended = true; st.lg = ytLog.slice(-80); send('yt-state', st); return; } ytL('stall-reload rs=' + st.rs + ' n=' + ytStallN); let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); if (st.t > 1) u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); return; } }
+      if (st.er && ytLast) {
+        if (ytEmbedOn && [2, 100, 101, 150, 152, 153].includes(st.ec)) { const { v, l } = ytParts(ytLast.url); ytNoEmbed.add(v || l); ytL('embed-refused ' + st.ec + ' → page'); ytEndedSent = false; ytStallAt = 0; ytOpen(ytLast.url, st.gt); return; }
+        if (++ytErrN <= 6) { ytL('error-reload at ' + Math.floor(st.gt) + 's n=' + ytErrN + ' ec=' + st.ec); ytEndedSent = false; ytStallAt = 0; ytOpen(ytLast.url, st.gt); return; }
+        ytL('error-skip'); ytErrN = 0; ytEndedSent = true; st.ended = true; st.lg = ytLog.slice(-80); send('yt-state', st); return; }
+      if (!st.ad && !st.ended && !st.up && Math.abs(st.t - ytStallT) < 0.05) { if (!ytStallAt) ytStallAt = Date.now(); else if (Date.now() - ytStallAt > (st.t > 1 ? 20000 : 15000) && ytLast) { ytStallAt = 0; if (++ytStallN > 2) { ytL('stuck-skip'); ytStallN = 0; ytEndedSent = true; st.ended = true; st.lg = ytLog.slice(-80); send('yt-state', st); return; } ytL('stall-reload rs=' + st.rs + ' n=' + ytStallN); ytEndedSent = false; ytOpen(ytLast.url, st.t > 1 ? st.t : 0); return; } }
       else { ytStallAt = 0; ytStallT = st.t; }
       if (st.ad) { ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
       else if (ytAdOn) { ytAdOn = false; await yt.webContents.executeJavaScript(`(() => { const v = (document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video')||document.querySelector('video')); if (v) { v.muted = false; if (v.playbackRate > 2) v.playbackRate = 1; } window.__nvMutedAd = 0; })()`, true); }
@@ -359,7 +375,7 @@ ipcMain.handle('yt-play', (_e, url) => { ytL('play ' + String(url).slice(-40)); 
   if (ytIsList) url = url.replace('/playlist?', '/watch?');
   ytEndedSent = false;
   ytBlockImages(); ytLast = { url, t: 0 }; ytIdleAt = 0; ytWant = ((url.match(/[?&]v=([\w-]{11})/) || [])[1]) || '';
-  ytWin().loadURL(url);
+  ytOpen(url, 0);
   ytPoll();
   return true;
 });
@@ -401,15 +417,13 @@ ipcMain.handle('yt-cmd', async (_e, cmd, arg) => {
     if (!yt || yt.isDestroyed()) return null;
     try { const r = await yt.webContents.executeJavaScript(YT_EQ(ytEqNoEl), true);
       // 오디오 그래프에 연결했는데 무음이면 소리가 안 나는 상태 → 그 자리부터 다시 불러오고, 이 방법은 다시 안 쓴다
-      if (r && r.reload) { const st = await yt.webContents.executeJavaScript(YT_STATE, true).catch(() => null); if (ytLast) { let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, ''); if (st && st.t > 2) u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(st.t) + 's'; ytEndedSent = false; yt.webContents.loadURL(u); } }
+      if (r && r.reload) { const st = await yt.webContents.executeJavaScript(YT_STATE, true).catch(() => null); if (ytLast) { ytEndedSent = false; ytOpen(ytLast.url, st ? st.t : 0); } }
       return Array.isArray(r) ? r : (r && r.e ? { e: String(r.e).slice(0, 80) } : null); } catch (e) { return { e: 'exec' }; }
   }
   if (cmd === 'stop') { if (yt && !yt.isDestroyed()) yt.destroy(); return; }
   if (cmd === 'vol') { ytVol = Math.min(1, Math.max(0, Number(arg) || 0)); }
   if ((!yt || yt.isDestroyed()) && cmd === 'toggle' && ytLast) {
-    let u = ytLast.url.replace(/([?&])t=\d+s?&?/, '$1').replace(/[?&]$/, '');
-    if (ytLast.t > 3) u += (u.includes('?') ? '&' : '?') + 't=' + Math.floor(ytLast.t) + 's';
-    ytBlockImages(); ytEndedSent = false; ytIdleAt = 0; ytWin().loadURL(u); ytPoll(); return;
+    ytBlockImages(); ytEndedSent = false; ytIdleAt = 0; ytOpen(ytLast.url, ytLast.t > 3 ? ytLast.t : 0); ytPoll(); return;
   }
   if (!yt || yt.isDestroyed()) return;
   const js = {
