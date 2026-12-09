@@ -178,7 +178,9 @@ function ytL(m) { ytLog.push(new Date().toTimeString().slice(0, 8) + ' [앱] ' +
 let ytStallN = 0, ytErrN = 0;
 const ytNoEmbed = new Set();
 function ytParts(u) { const v = (String(u).match(/[?&]v=([\w-]{11})/) || [])[1] || ''; const l = (String(u).match(/[?&]list=([\w-]+)/) || [])[1] || ''; return { v, l }; }
+let ytGate = true;
 function ytOpen(watchUrl, t) {
+  ytGate = true; try { if (yt && !yt.isDestroyed()) yt.webContents.setAudioMuted(true); } catch (e) {}
   const { v, l } = ytParts(watchUrl); const st = t > 2 ? Math.floor(t) : 0; const key = v || l;
   if (false && !ytNoEmbed.has(key) && (v || l)) {
     let u = 'https://www.youtube.com/embed/' + (v || 'videoseries') + '?autoplay=1&rel=0&playsinline=1&enablejsapi=1&iv_load_policy=3' + (l ? '&list=' + l : '') + (st ? '&start=' + st : '');
@@ -206,30 +208,43 @@ function ytBlockImages() {
     });
   } catch (e) {}
 }
+function ytPlace(first) {
+  if (!yt || yt.isDestroyed()) return;
+  try {
+    const mainOk = win && !win.isDestroyed() && win.isVisible() && !win.isMinimized();
+    if (!mainOk) { yt.setOpacity(0); if (first) yt.showInactive(); return; }
+    const b = win.getContentBounds(), w = Math.min(320, Math.max(160, b.width - 40)), h = Math.min(180, Math.max(90, b.height - 40));
+    yt.setBounds({ x: Math.round(b.x + (b.width - w) / 2), y: Math.round(b.y + (b.height - h) / 2), width: w, height: h });
+    if (first) { yt.setOpacity(0); yt.showInactive(); try { win.moveAbove(yt.getMediaSourceId()); } catch (e) { try { win.moveTop(); } catch (_) {} } }
+    yt.setOpacity(1);
+  } catch (e) {}
+}
 function ytWin() {
   if (yt && !yt.isDestroyed()) return yt;
-  // 진짜로 '띄운' 창이지만 완전히 투명 + 클릭 통과 + 포커스 안 받음. 숨긴 창(show:false)은 유튜브가 진짜 브라우저로 안 믿어서 40초만 틀어 줬음
-  let wa = { x: 0, y: 0, width: 1280, height: 720 }; try { wa = require('electron').screen.getPrimaryDisplay().workArea; } catch (e) {}
-  yt = new BrowserWindow({ show: false, width: 400, height: 240, x: wa.x + wa.width - 410, y: wa.y + wa.height - 250, frame: false, skipTaskbar: true, focusable: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, title: '',
+  // 투게더워킹과 같은 방식: 진짜로 보이는 창(불투명)을 우리 메인 창 '뒤에' 작게 숨겨 둔다. 메인 창이 내려가 있을 때만 투명하게
+  yt = new BrowserWindow({ show: false, width: 320, height: 180, frame: false, skipTaskbar: true, focusable: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, title: '',
     webPreferences: { partition: YT_PART, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true } });
-  try { yt.setOpacity(0); yt.setIgnoreMouseEvents(true); yt.setVisibleOnAllWorkspaces && yt.setVisibleOnAllWorkspaces(false); } catch (e) {}
-  try { yt.showInactive(); yt.setOpacity(0); } catch (e) {}
-  try { if (win && !win.isDestroyed()) win.moveTop(); } catch (e) {}
+  try { yt.setIgnoreMouseEvents(true); } catch (e) {}
+  ytPlace(true);
+  const onMain = () => ytPlace(false);
+  const evs = ['move', 'resize', 'minimize', 'restore', 'hide', 'show', 'maximize', 'unmaximize'];
+  try { if (win && !win.isDestroyed()) evs.forEach(ev => win.on(ev, onMain)); } catch (e) {}
+  yt.once('closed', () => { try { if (win && !win.isDestroyed()) evs.forEach(ev => win.removeListener(ev, onMain)); } catch (e) {} });
   try { yt.webContents.setUserAgent(YT_UA); } catch (e) {}
   yt.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  yt.webContents.setAudioMuted(false);
-  // 안 보이는 창이라 화면 그리기를 아끼고, 댓글·추천 영상 같은 무거운 부분은 숨긴다
+  yt.webContents.setAudioMuted(true);
   yt.webContents.on('dom-ready', () => { try { yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true).catch(() => {}); } catch (e) {} });
   yt.on('closed', () => { yt = null; ytAdOn = false; clearInterval(ytTimer); ytTimer = null; });
   return yt;
 }
 const YT_STATE = `(() => { const v = (document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video')||document.querySelector('video')); if (!v) return null;
   return { t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : 0, playing: !v.paused && !v.ended && !window.__nvEnded, ended: (window.__nvList ? false : v.ended) || !!window.__nvEnded,
-           title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('#movie_player.ad-showing'), up: !!window.__nvUserPause, rs: v.readyState, mu: v.muted, vol: Math.round(v.volume * 100), er: !!window.__nvErr, ec: window.__nvErrCode || 0, vi: (() => { try { const p = document.getElementById('movie_player'); return (p && p.getVideoData && p.getVideoData().video_id) || ''; } catch (_) { return ''; } })(), gt: window.__nvGoodT || 0, lg: (window.__nvLog || []).splice(0) }; })()`;
+           title: document.title.replace(/^\\(\\d+\\)\\s*/, '').replace(/\\s*-\\s*YouTube$/, ''), ad: !!document.querySelector('#movie_player.ad-showing'), up: !!window.__nvUserPause, rs: v.readyState, mu: v.muted, vol: Math.round(v.volume * 100), pv: (() => { try { const p = document.getElementById('movie_player'); return p && p.getVolume ? Math.round(p.getVolume()) : -1; } catch (_) { return -1; } })(), er: !!window.__nvErr, ec: window.__nvErrCode || 0, vi: (() => { try { const p = document.getElementById('movie_player'); return (p && p.getVideoData && p.getVideoData().video_id) || ''; } catch (_) { return ''; } })(), gt: window.__nvGoodT || 0, lg: (window.__nvLog || []).splice(0) }; })()`;
 
 // 유튜브 창 안에서 계속 지켜보는 작은 도우미: 광고 즉시 음소거 · 추천곡 자동재생 막기 · 음량은 플레이어 기능으로
 const YT_GUARD = (vol, isList, want) => `(() => { try {
   const W = window; W.__nvVol = ${Math.round(vol * 100)}; W.__nvList = ${isList ? 'true' : 'false'}; W.__nvWant = ${JSON.stringify(want || '')};
+  try { const n = Date.now(); localStorage.setItem('yt-player-volume', JSON.stringify({ data: JSON.stringify({ volume: W.__nvVol, muted: false }), expiration: n + 31536000000, creation: n })); sessionStorage.setItem('yt-player-volume', JSON.stringify({ data: JSON.stringify({ volume: W.__nvVol, muted: false }), creation: n })); } catch (_) {}
   if (W.__nvGuard) return; W.__nvGuard = 1; W.__nvEnded = 0; W.__nvDur = {}; W.__nvOddPause = 0;
   const L = (m) => { try { const v = (document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video')||document.querySelector('video')); (W.__nvLog = W.__nvLog || []).push(new Date().toTimeString().slice(0, 8) + ' ' + m + ' @' + (v ? v.currentTime.toFixed(1) + '/' + (isFinite(v.duration) ? v.duration.toFixed(0) : '?') : '-')); if (W.__nvLog.length > 40) W.__nvLog.shift(); } catch (_) {} }; W.__nvL = L;
   const errTxt = () => { try { const e = document.querySelector('.ytp-error-content-wrap-reason, .ytp-error .ytp-error-content, .ytp-error'); return e && e.offsetParent !== null ? (e.innerText || '').trim().slice(0, 60).replace(/\\s+/g, ' ') : ''; } catch (_) { return ''; } };
@@ -347,7 +362,7 @@ function ytPoll() {
       if (!st.ad && !st.ended && !st.up && Math.abs(st.t - ytStallT) < 0.05) { if (!ytStallAt) ytStallAt = Date.now(); else if (Date.now() - ytStallAt > (st.t > 1 ? 20000 : 15000) && ytLast) { ytStallAt = 0; if (++ytStallN > 2) { ytL('stuck-skip'); ytStallN = 0; ytEndedSent = true; st.ended = true; st.lg = ytLog.slice(-80); send('yt-state', st); return; } ytL('stall-reload rs=' + st.rs + ' n=' + ytStallN); ytEndedSent = false; ytOpen(ytLast.url, st.t > 1 ? st.t : 0); return; } }
       else { ytStallAt = 0; ytStallT = st.t; }
       if (st.ad) { try { if (!yt.webContents.isAudioMuted()) yt.webContents.setAudioMuted(true); } catch (e) {} ytAdOn = true; await yt.webContents.executeJavaScript(YT_SKIP_AD, true); }
-      else if (ytAdOn) { ytAdOn = false; try { yt.webContents.setAudioMuted(false); } catch (e) {} }
+      else { if (ytAdOn) ytAdOn = false; if (st.playing && st.d > 1 && st.t > 0.2 && (st.pv < 0 ? st.t > 1.5 : Math.abs(st.pv - Math.round(ytVol * 100)) <= 2 || st.t > 6) && (ytGate || yt.webContents.isAudioMuted())) { ytGate = false; try { yt.webContents.setAudioMuted(false); } catch (e) {} } }
       await yt.webContents.executeJavaScript(YT_GUARD(ytVol, ytIsList, ytWant), true);
       if (st.ended && !st.ad) { if (ytEndedSent) return; ytEndedSent = true; ytL('ended-sent'); }
       send('yt-state', st);
